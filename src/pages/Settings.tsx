@@ -141,7 +141,7 @@ export const Settings: React.FC<SettingsPageProps> = ({ sources }) => {
     try {
       const payload: PolicyUpdate = {
         shift: policy.shift, shifts: policy.shifts, overtime: policy.overtime, offDayWork: policy.offDayWork, leaves: policy.leaves,
-        weeklyOffDays: policy.weeklyOffDays, scheduler: policy.scheduler, ess: policy.ess, ...(policy.statutory?.pf ? { statutory: policy.statutory } : {}),
+        weeklyOffDays: policy.weeklyOffDays, scheduler: policy.scheduler, ess: policy.ess, punches: policy.punches, ...(policy.statutory?.pf ? { statutory: policy.statutory } : {}),
       };
       const updated = await api.updatePolicySettings(payload);
       setPolicy(updated);
@@ -407,6 +407,22 @@ export const Settings: React.FC<SettingsPageProps> = ({ sources }) => {
                   <option value="OFF">No, allow from anywhere</option>
                 </select>
                 <span className="text-[10px] text-slate-400">Works only for places where you have set the office location (Machines tab).</span>
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+                <label htmlFor="min-punch-gap" className="text-xs font-bold text-slate-700 font-heading">Ignore a repeat punch within</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="min-punch-gap"
+                    type="number"
+                    min={0}
+                    max={120}
+                    value={policy.punches?.minGapMinutes ?? 10}
+                    onChange={(e) => setPolicy({ ...policy, punches: { minGapMinutes: Math.max(0, Math.min(120, Math.floor(Number(e.target.value) || 0))) } })}
+                    className="w-20 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+                  />
+                  <span className="text-xs text-slate-600">minutes</span>
+                </div>
+                <span className="text-[10px] text-slate-400">If someone checks in and presses again a minute later by mistake, that second punch is ignored and they stay checked in until the real check-out. 0 = every punch counts.</span>
               </div>
             </div>
 

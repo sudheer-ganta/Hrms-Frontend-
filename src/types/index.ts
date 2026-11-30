@@ -439,6 +439,8 @@ export interface HRMSPolicySettings {
   holidays: CompanyHoliday[];
   scheduler: { enabled: boolean; intervalMinutes: number; windows: SyncWindow[] };
   ess: { geofenceMode: 'ENFORCE' | 'OFF' };
+  /** A machine punch within this many minutes of the one before is a repeat and is ignored (0 = every punch counts). */
+  punches: { minGapMinutes: number };
   statutory: { pf: PfPolicy };
   updatedAt: string;
   /** Computed by the server so no client re-implements shift math. */
@@ -465,7 +467,7 @@ export interface RulesDocument {
   sections: RuleSection[];
 }
 
-export type PolicyUpdate = Partial<Pick<HRMSPolicySettings, 'shift' | 'shifts' | 'overtime' | 'offDayWork' | 'leaves' | 'weeklyOffDays' | 'scheduler' | 'ess' | 'statutory'>>;
+export type PolicyUpdate = Partial<Pick<HRMSPolicySettings, 'shift' | 'shifts' | 'overtime' | 'offDayWork' | 'leaves' | 'weeklyOffDays' | 'scheduler' | 'ess' | 'punches' | 'statutory'>>;
 
 // ------------------------------------------------------------------ employees
 export type EmployeeStatus = 'active' | 'inactive' | 'resigned';
