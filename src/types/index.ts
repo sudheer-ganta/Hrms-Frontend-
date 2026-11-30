@@ -89,6 +89,10 @@ export interface AttendanceDay {
   firstIn: string | null; // HH:mm IST
   lastOut: string | null;
   workMinutes: number;
+  /** Minutes out between punches (prayer, lunch). Shown only: it does not change status or pay. */
+  breakMinutes: number;
+  /** Each break: when they went out and when they came back. Absent when there were none. */
+  breaks?: { outAt: string; inAt: string; minutes: number }[];
   overtimeMinutes: number;
   isLate: boolean;
   lateMinutes: number;
@@ -148,7 +152,7 @@ export interface TimesheetEmployee {
   days: Record<string, AttendanceDay>;
   totals: {
     presentDays: number; halfDays: number; leaveDays: number; absentDays: number; offDays: number;
-    missedPunchDays: number; workMinutes: number; overtimeMinutes: number; lateDays: number;
+    missedPunchDays: number; workMinutes: number; breakMinutes: number; overtimeMinutes: number; lateDays: number;
   };
 }
 

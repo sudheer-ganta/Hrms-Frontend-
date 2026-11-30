@@ -226,6 +226,19 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
               </div>
             </div>
 
+            {day.breakMinutes > 0 && (
+              <div className="p-3 bg-violet-50 border border-violet-200 rounded-xl">
+                <div className="flex items-center justify-between text-[11px] font-bold text-violet-800">
+                  <span>Time out between punches (prayer, lunch…)</span>
+                  <span className="font-mono">{formatMinutes(day.breakMinutes)} in total</span>
+                </div>
+                <ul className="mt-1.5 space-y-0.5 text-[11px] font-mono text-violet-900">
+                  {(day.breaks ?? []).map((b, i) => (<li key={i}>Out {b.outAt} → back {b.inAt} <span className="text-violet-600">({formatMinutes(b.minutes)})</span></li>))}
+                </ul>
+                <p className="mt-1 text-[10px] text-violet-700/80">Shown for information. It is not taken off the working hours or the pay.</p>
+              </div>
+            )}
+
             {day.manualOverride && (
               <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-xl flex items-center justify-between gap-3">
                 <div className="text-[11px] text-indigo-900 font-medium">

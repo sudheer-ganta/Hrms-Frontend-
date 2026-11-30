@@ -106,6 +106,7 @@ export const TimesheetMatrix: React.FC<TimesheetMatrixProps> = ({
                 <th className="p-2.5 text-center min-w-[64px] bg-slate-50">Leave</th>
                 <th className="p-2.5 text-center min-w-[64px] bg-slate-50">Absent</th>
                 <th className="p-2.5 text-center min-w-[78px] bg-slate-50">Hours Worked</th>
+                <th className="p-2.5 text-center min-w-[78px] bg-slate-50" title="Total time out between punches (prayer, lunch). Shown only; not taken off pay.">Break</th>
                 {dates.map((d) => (
                   <th key={d} className="p-1.5 text-center min-w-[46px] font-mono bg-slate-50">
                     <div className="font-bold text-[11px] text-slate-800">{d.slice(8, 10)}</div>
@@ -133,6 +134,7 @@ export const TimesheetMatrix: React.FC<TimesheetMatrixProps> = ({
                   <td className="p-2 text-center font-bold text-sky-700 bg-sky-50/50">{sheet.totals.leaveDays}</td>
                   <td className="p-2 text-center font-bold text-rose-700 bg-rose-50/50">{sheet.totals.absentDays}</td>
                   <td className="p-2 text-center font-mono font-bold text-brand-600">{formatMinutes(sheet.totals.workMinutes)}</td>
+                  <td className="p-2 text-center font-mono font-bold text-violet-700">{sheet.totals.breakMinutes ? formatMinutes(sheet.totals.breakMinutes) : '-'}</td>
                   {dates.map((d) => (
                     <td key={d} className="p-1 text-center">{renderCell(sheet.days[d])}</td>
                   ))}

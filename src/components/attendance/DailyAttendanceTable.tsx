@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AttendanceDay, Pagination } from '../../types';
-import { metaFor, siteLabel } from '../../lib/attendanceDisplay';
+import { metaFor, siteLabel, formatMinutes } from '../../lib/attendanceDisplay';
 import { formatBusinessDate } from '../../lib/businessDate';
 import { TableSkeleton } from '../common/TableSkeleton';
 import { EmptyState } from '../common/EmptyState';
@@ -41,6 +41,19 @@ export const DailyAttendanceTable: React.FC<DailyAttendanceTableProps> = ({
       <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${meta.badge}`}>
         {r.inProgress ? 'Checked in' : meta.label}
       </span>
+    );
+  };
+
+  /** "35 min" with the times listed under it; a dash when the person took no break. */
+  const getBreakDisplay = (r: AttendanceDay) => {
+    if (!r.breakMinutes) return <span className="text-slate-300 text-[11px]">-</span>;
+    return (
+      <div title={(r.breaks ?? []).map((b) => `Out ${b.outAt}, back ${b.inAt} (${b.minutes} min)`).join('\n')}>
+        <span className="px-2 py-0.5 rounded-lg font-mono text-[11px] font-bold border bg-violet-50 border-violet-200 text-violet-700">{formatMinutes(r.breakMinutes)}</span>
+        <div className="mt-1 space-y-0.5 text-[10px] font-mono text-slate-500">
+          {(r.breaks ?? []).map((b, i) => <div key={i}>{b.outAt} – {b.inAt}</div>)}
+        </div>
+      </div>
     );
   };
 
@@ -108,6 +121,12 @@ export const DailyAttendanceTable: React.FC<DailyAttendanceTableProps> = ({
                         {r.workMinutes ? `${Math.floor(r.workMinutes / 60)}h ${r.workMinutes % 60}m` : '--'}
                       </div>
                     </div>
+                    {r.breakMinutes > 0 && (
+                      <div className="col-span-3 rounded-xl bg-violet-50 border border-violet-100 px-2.5 py-1.5">
+                        <div className="text-[10px] uppercase tracking-wide text-violet-700/70 font-bold">Break {formatMinutes(r.breakMinutes)}</div>
+                        <div className="font-mono text-[11px] text-violet-800">{(r.breaks ?? []).map((b) => `${b.outAt}–${b.inAt}`).join('  ·  ')}</div>
+                      </div>
+                    )}
                   </div>
                   {r.firstIn && r.isLate && (
                     <div className="text-[11px] font-bold text-amber-700">
@@ -129,6 +148,7 @@ export const DailyAttendanceTable: React.FC<DailyAttendanceTableProps> = ({
                   <th className="py-3.5 px-4">Check-In</th>
                   <th className="py-3.5 px-4">Check-Out</th>
                   <th className="py-3.5 px-4">Work Hours</th>
+                  <th className="py-3.5 px-4">Break</th>
                   <th className="py-3.5 px-4">Late By</th>
                   <th className="py-3.5 px-4 text-center">Status</th>
                   <th className="py-3.5 px-4">Source</th>
@@ -186,6 +206,9 @@ export const DailyAttendanceTable: React.FC<DailyAttendanceTableProps> = ({
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
                       {getWorkTimeDisplay(r)}
+                    </td>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      {getBreakDisplay(r)}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap font-mono text-xs">
                       {!r.firstIn ? (
