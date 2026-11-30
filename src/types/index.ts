@@ -51,6 +51,7 @@ export interface AttendanceDay {
   businessDate: string; // YYYY-MM-DD (IST)
   siteId: string | null;
   siteName: string | null;
+  company?: EmployeeCompany;
   status: AttendanceStatus | null; // null only for future days
   statusLabel: string;
   firstIn: string | null; // HH:mm IST
@@ -111,6 +112,7 @@ export interface TimesheetEmployee {
   employeeName: string;
   siteId: string | null;
   siteName: string | null;
+  company?: EmployeeCompany;
   days: Record<string, AttendanceDay>;
   totals: {
     presentDays: number; halfDays: number; leaveDays: number; absentDays: number; offDays: number;
@@ -562,6 +564,8 @@ export interface EmployeePayrollSummary {
   designation?: string;
   location?: string;
   siteId?: string;
+  /** Company the employee is paid under; decides the name and address on the payslip. Absent = ColorMyles. */
+  company?: EmployeeCompany;
 
   payrollStatus: 'LIVE' | 'CLOSED';
   isProvisional: boolean;

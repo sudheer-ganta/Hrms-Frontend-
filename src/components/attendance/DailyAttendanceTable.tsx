@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AttendanceDay, Pagination } from '../../types';
-import { metaFor } from '../../lib/attendanceDisplay';
+import { metaFor, siteLabel } from '../../lib/attendanceDisplay';
 import { formatBusinessDate } from '../../lib/businessDate';
 import { TableSkeleton } from '../common/TableSkeleton';
 import { EmptyState } from '../common/EmptyState';
@@ -88,7 +88,7 @@ export const DailyAttendanceTable: React.FC<DailyAttendanceTableProps> = ({
                       <div className="font-bold text-slate-900 text-sm truncate">{r.employeeName}</div>
                       <div className="text-[11px] text-slate-500 font-mono">
                         <span className="text-brand-600 font-semibold">{r.employeeCode}</span> · {formatBusinessDate(r.businessDate)}
-                        {r.siteName ? ` · ${r.siteName}` : ''}
+                        {r.siteName ? ` · ${siteLabel(r.siteName, r.company)}` : ''}
                       </div>
                     </div>
                     <div className="shrink-0">{getStatusBadge(r)}</div>
@@ -119,9 +119,9 @@ export const DailyAttendanceTable: React.FC<DailyAttendanceTableProps> = ({
             ))}
           </ul>
 
-          <div className="hidden md:block overflow-x-auto">
+          <div className="hidden md:block overflow-auto max-h-[calc(100vh-190px)]">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider font-bold border-b border-slate-200 text-[10px]">
+              <thead className="bg-slate-50 sticky top-0 z-20 shadow-[0_1px_0_0_#e2e8f0] text-slate-500 uppercase tracking-wider font-bold border-b border-slate-200 text-[10px]">
                 <tr>
                   <th className="py-3.5 px-4">Employee</th>
                   <th className="py-3.5 px-4">Location</th>
@@ -158,7 +158,7 @@ export const DailyAttendanceTable: React.FC<DailyAttendanceTableProps> = ({
                     <td className="py-3 px-4">
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[11px] text-slate-700 font-medium">
                         <Building2 className="w-3 h-3 text-brand-500 shrink-0" />
-                        {r.siteName || '-'}
+                        {siteLabel(r.siteName, r.company)}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-slate-600 whitespace-nowrap font-mono text-[11px] font-medium">

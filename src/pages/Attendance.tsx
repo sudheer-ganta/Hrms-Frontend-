@@ -52,13 +52,16 @@ export const Attendance: React.FC<AttendancePageProps> = ({ sources, activeSourc
   const [error, setError] = useState<string | null>(null);
 
   const siteId = activeSourceId !== 'all' ? activeSourceId : undefined;
+  // Company filter: 'all' = both companies.
+  const [company, setCompany] = useState<'all' | 'colormyles' | 'wellbeing'>('all');
+  const companyParam = company === 'all' ? undefined : company;
 
   const fetchDays = useCallback(async (page = 1, limit = dayPagination.limit) => {
     setIsLoading(true);
     setError(null);
     try {
       const res = await api.getAttendanceDays({
-        siteId, fromDate, toDate, search: searchQuery.trim() || undefined,
+        siteId, company: companyParam, fromDate, toDate, search: searchQuery.trim() || undefined,
         status: statusFilter !== 'all' ? (statusFilter as AttendanceStatus) : undefined, page, limit,
       });
       setDayRows(res.data);
@@ -69,7 +72,7 @@ export const Attendance: React.FC<AttendancePageProps> = ({ sources, activeSourc
     } finally {
       setIsLoading(false);
     }
-  }, [siteId, fromDate, toDate, searchQuery, statusFilter, dayPagination.limit]);
+  }, [siteId, companyParam, fromDate, toDate, searchQuery, statusFilter, dayPagination.limit]);
 
   const fetchTimesheet = useCallback(async () => {
     setIsLoading(true);
@@ -79,7 +82,7 @@ export const Attendance: React.FC<AttendancePageProps> = ({ sources, activeSourc
       setTimesheetDates(dates);
       // Payroll figures come from the payroll engine: the month the range ends in.
       const [sheets, payroll] = await Promise.all([
-        api.getTimesheet({ siteId, fromDate, toDate, search: searchQuery.trim() || undefined }),
+        api.getTimesheet({ siteId, company: companyParam, fromDate, toDate, search: searchQuery.trim() || undefined }),
         api.getAllPayroll(toDate.slice(0, 7)).catch(() => [] as EmployeePayrollSummary[]),
       ]);
       setTimesheets(sheets);
@@ -91,7 +94,7 @@ export const Attendance: React.FC<AttendancePageProps> = ({ sources, activeSourc
     } finally {
       setIsLoading(false);
     }
-  }, [siteId, fromDate, toDate, searchQuery]);
+  }, [siteId, companyParam, fromDate, toDate, searchQuery]);
 
   const dataVersion = useDataVersion();
   const lastUpdated = useLastUpdatedTime();
@@ -99,7 +102,7 @@ export const Attendance: React.FC<AttendancePageProps> = ({ sources, activeSourc
     if (activeTab === 'daily') fetchDays(1, dayPagination.limit);
     else fetchTimesheet();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, activeSourceId, fromDate, toDate, searchQuery, statusFilter, dataVersion]);
+  }, [activeTab, activeSourceId, company, fromDate, toDate, searchQuery, statusFilter, dataVersion]);
 
   // Every machine punch in the range, so the Excel file can show lunch and other break punches (Out1 to In8).
   const fetchAllPunches = async (sheets: TimesheetEmployee[]): Promise<RawPunch[]> => {
@@ -127,7 +130,7 @@ export const Attendance: React.FC<AttendancePageProps> = ({ sources, activeSourc
       // The daily list is paged and can be filtered by status; the report always covers everyone in the range.
       const sheets = activeTab === 'timesheet'
         ? timesheets
-        : await api.getTimesheet({ siteId, fromDate, toDate, search: searchQuery.trim() || undefined });
+        : await api.getTimesheet({ siteId, company: companyParam, fromDate, toDate, search: searchQuery.trim() || undefined });
       if (sheets.length === 0) return;
       const punches = groupPunches(await fetchAllPunches(sheets));
       await downloadAttendanceSheet(sheets, datesBetween(fromDate, toDate), punches);
@@ -188,6 +191,24 @@ export const Attendance: React.FC<AttendancePageProps> = ({ sources, activeSourc
           onSelectSource={onSelectSource}
           showAllOption={true}
         />
+
+        {/* Company: Budigere has both ColorMyles and Wellbeing staff */}
+        <div className="flex flex-wrap items-center gap-2 pl-1" role="tablist" aria-label="Company">
+          {([['all', 'Both'], ['colormyles', 'ColorMyles'], ['wellbeing', 'Wellbeing']] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={company === id}
+              onClick={() => setCompany(id)}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                company === id ? 'bg-[#011638] text-white border-[#011638] shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Main Mode Navigation Tabs (Light Pill Container) */}

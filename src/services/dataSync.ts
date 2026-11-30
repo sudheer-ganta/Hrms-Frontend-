@@ -11,6 +11,7 @@ import { API_BASE, TOKEN_STORAGE_KEY, clearApiCache } from './api';
  */
 
 let mutation = 0;
+let ownWriteUntil = 0;
 let lastFocusCheck = Date.now();
 let lastUpdatedTime = new Date();
 let currentKnownRevision = 0;
@@ -43,6 +44,14 @@ if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
     broadcastChannel = null;
   }
 }
+
+/**
+ * This tab just saved a change that its screen already shows. The server's "data changed" echo for it must not make
+ * this same screen reload; other tabs and people still get the normal signal.
+ */
+export const markOwnWrite = () => {
+  ownWriteUntil = Date.now() + 5000;
+};
 
 // Coalesce bursts of writes into a single refresh.
 export const notifyDataChanged = (broadcast = true) => {
@@ -117,6 +126,12 @@ export const initRealtimeSync = () => {
         const data = JSON.parse(e.data);
         if (data?.revision && data.revision > currentKnownRevision) {
           currentKnownRevision = data.revision;
+          if (Date.now() < ownWriteUntil) {
+            // Our own quiet save: the screen is already right. Just make sure nothing stale is reused.
+            clearApiCache();
+            if (broadcastChannel) { try { broadcastChannel.postMessage({ type: 'DATA_CHANGED', timestamp: Date.now() }); } catch { /* ignore */ } }
+            return;
+          }
           notifyDataChanged(false);
         }
       } catch {

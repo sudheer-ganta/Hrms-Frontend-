@@ -706,7 +706,7 @@ export const OTCalculator: React.FC<OTCalculatorProps> = ({
         />
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="overflow-auto max-h-[calc(100vh-190px)]">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-100 border-b border-slate-200 sticky top-0 z-20 shadow-xs">
                 <tr className="text-[10px] text-slate-500 uppercase tracking-wider font-extrabold">

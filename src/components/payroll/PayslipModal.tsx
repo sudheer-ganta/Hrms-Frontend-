@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Mail, CheckCircle2, AlertCircle, Printer, DollarSign, Calendar } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { X, Mail, CheckCircle2, AlertCircle, Printer, DollarSign, Calendar, Download } from 'lucide-react';
 import { EmployeePayrollSummary } from '../../types';
 import { api } from '../../services/api';
 import { errorMessage } from '../../lib/apiError';
 import { istMonth, monthLabel, monthOptions } from '../../lib/businessDate';
-import { PAYSLIP_COMPANY, buildSlipView, buildPaidDaysBreakup, dotDate, periodLabel } from '../../lib/payslipLayout';
+import { payslipCompany, buildSlipView, buildPaidDaysBreakup, dotDate, periodLabel } from '../../lib/payslipLayout';
 import { useAuth } from '../../context/AuthContext';
+import { downloadPayslipPdf } from '../../lib/payslipPdf';
 
 interface PayslipModalProps {
   isOpen: boolean;
@@ -63,12 +65,28 @@ export const PayslipModal: React.FC<PayslipModalProps> = ({ isOpen, onClose, emp
     }
   };
 
+  const [downloading, setDownloading] = useState(false);
+  const handleDownload = async () => {
+    if (!summary) return;
+    setDownloading(true);
+    setEmailStatus(null);
+    try {
+      const safeName = summary.name.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
+      await downloadPayslipPdf(summary, `Payslip_${summary.empCode}_${safeName}_${summary.month}.pdf`);
+    } catch (err) {
+      setEmailStatus({ type: 'error', message: errorMessage(err, 'Could not create the PDF. Use Print / PDF instead.') });
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   const p = summary?.payslip;
   const slip = summary && p ? buildSlipView(summary) : null;
   const money = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
+  // Rendered straight under <body> (outside the app shell) so printing can output just the slip, across as many pages as it needs.
+  return createPortal(
+    <div className="payslip-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
       <div className="payslip-modal relative w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[92vh]">
         <div className="px-6 py-4 bg-[#011638] text-white flex flex-wrap items-center justify-between gap-3 print:hidden">
           <div className="flex items-center space-x-3">
@@ -98,6 +116,15 @@ export const PayslipModal: React.FC<PayslipModalProps> = ({ isOpen, onClose, emp
                 <span>{emailSending ? 'Sending...' : 'Email Payslip'}</span>
               </button>
             )}
+            <button
+              onClick={handleDownload}
+              disabled={downloading || !summary}
+              className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg flex items-center space-x-1.5 transition disabled:opacity-50"
+              title="Download this payslip as a PDF file"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{downloading ? 'Preparing...' : 'Download PDF'}</span>
+            </button>
             <button onClick={() => window.print()} className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 rounded-lg flex items-center space-x-1.5 transition border border-slate-200" title="Print or save as PDF">
               <Printer className="w-3.5 h-3.5" />
               <span>Print / PDF</span>
@@ -113,7 +140,7 @@ export const PayslipModal: React.FC<PayslipModalProps> = ({ isOpen, onClose, emp
           </div>
         )}
 
-        <div className="p-6 md:p-8 overflow-y-auto bg-slate-50/50 print:bg-white print:p-0">
+        <div className="payslip-scroll p-6 md:p-8 overflow-y-auto bg-slate-50/50 print:bg-white print:p-0">
           {loading ? (
             <div className="p-16 text-center text-slate-500">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#1184b0] mx-auto mb-3" />
@@ -131,10 +158,10 @@ export const PayslipModal: React.FC<PayslipModalProps> = ({ isOpen, onClose, emp
 
               <div className="px-6 pt-5 pb-3">
                 <div className="flex items-center gap-4">
-                  <img src={PAYSLIP_COMPANY.logo} alt="" className="h-16 w-16 shrink-0 object-contain" />
+                  <img src={payslipCompany(summary.company).logo} alt="" className="h-16 w-16 shrink-0 object-contain" />
                   <div className="flex-1 text-center pr-16">
-                    <h2 className="text-3xl font-bold tracking-wide">{PAYSLIP_COMPANY.name}</h2>
-                    <p className="text-[11px] mt-1.5">{PAYSLIP_COMPANY.address}</p>
+                    <h2 className="text-3xl font-bold tracking-wide">{payslipCompany(summary.company).name}</h2>
+                    {payslipCompany(summary.company).address && <p className="text-[11px] mt-1.5">{payslipCompany(summary.company).address}</p>}
                   </div>
                 </div>
                 <p className="text-sm font-semibold mt-3 text-center">Pay Slip for the period of {periodLabel(summary.month)}</p>
@@ -176,15 +203,26 @@ export const PayslipModal: React.FC<PayslipModalProps> = ({ isOpen, onClose, emp
                         <tr key={l}><td className="border-x border-black px-2 py-0.5">{l}</td><td className="border-x border-black px-2 py-0.5 text-right">{v}</td></tr>
                       ))}
                       <tr className="font-semibold"><td className="border border-black px-2 py-0.5">Total days paid</td><td className="border border-black px-2 py-0.5 text-right">{bk.paidDays}</td></tr>
-                      {bk.offDayWork.length > 0 && (
-                        <>
-                          <tr><th colSpan={2} className="border border-black px-2 py-1 text-left">Extra pay for working on Sunday / holiday</th></tr>
-                          {bk.offDayWork.map((r) => (
-                            <tr key={r.code}><td className="border-x border-b border-black px-2 py-0.5">{r.label}: {r.days} day(s)</td><td className="border-x border-b border-black px-2 py-0.5 text-right">{money(r.amount)}</td></tr>
-                          ))}
-                        </>
-                      )}
                     </tbody></table>
+                    {bk.extraPay.rows.length > 0 && (
+                      <table className="w-full border-collapse mt-3"><tbody>
+                        <tr>
+                          <th className="border border-black px-2 py-1 text-left">Extra pay (weekday overtime, Sunday / holiday work)</th>
+                          <th className="border border-black px-2 py-1 text-right">Worked</th>
+                          <th className="border border-black px-2 py-1 text-right">Rate</th>
+                          <th className="border border-black px-2 py-1 text-right">Amount</th>
+                        </tr>
+                        {bk.extraPay.rows.map((r) => (
+                          <tr key={r.code}>
+                            <td className="border-x border-black px-2 py-0.5">{r.label}</td>
+                            <td className="border-x border-black px-2 py-0.5 text-right">{r.quantity}</td>
+                            <td className="border-x border-black px-2 py-0.5 text-right">{r.rate}</td>
+                            <td className="border-x border-black px-2 py-0.5 text-right">{money(r.amount)}</td>
+                          </tr>
+                        ))}
+                        <tr className="font-semibold"><td colSpan={3} className="border border-black px-2 py-0.5">Total extra pay</td><td className="border border-black px-2 py-0.5 text-right">{money(bk.extraPay.total)}</td></tr>
+                      </tbody></table>
+                    )}
                   </div>
                 );
               })()}
@@ -257,11 +295,12 @@ export const PayslipModal: React.FC<PayslipModalProps> = ({ isOpen, onClose, emp
                 <div className="mt-1">{summary.netPayableWords}</div>
               </div>
 
-              <p className="text-center text-[12px] font-semibold pb-4 pt-10">{PAYSLIP_COMPANY.footer}</p>
+              <p className="text-center text-[12px] font-semibold pb-4 pt-10">{payslipCompany(summary.company).footer}</p>
             </div>
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

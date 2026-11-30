@@ -10,6 +10,15 @@ export const PAYSLIP_COMPANY = {
   footer: 'Computer Generated, Signature Not Required',
 } as const;
 
+/** Wellbeing's payslip prints its own name and the Budigere address. (Mirrored in the backend's payroll/email.service.ts.) */
+export const WELLBEING_ADDRESS = ''; // TODO: the Budigere address, as it should print on Wellbeing payslips
+
+/** The letterhead for an employee's payslip: Wellbeing staff get Wellbeing, everyone else ColorMyles. */
+export const payslipCompany = (company?: string): { name: string; address: string; logo: string; footer: string } =>
+  company === 'wellbeing'
+    ? { ...PAYSLIP_COMPANY, name: 'WELLBEING', address: WELLBEING_ADDRESS }
+    : { ...PAYSLIP_COMPANY };
+
 /**
  * One row of the two-column earnings / deductions table. The payslip layout is a fixed set of
  * headings; every amount still comes from `summary.payslip` (backend), grouped under the heading
@@ -110,6 +119,8 @@ export interface PaidDaysBreakup {
   paidLeaveDays: number;
   unpaidDays: number;
   offDayWork: { code: string; label: string; days: number; amount: number }[];
+  /** Overtime on working days and Sunday / holiday work, each with what it was paid on and the rate, then their sum. */
+  extraPay: { rows: { code: string; label: string; quantity: string; rate: string; amount: number }[]; total: number };
 }
 
 /**
@@ -124,6 +135,12 @@ export const buildPaidDaysBreakup = (s: EmployeePayrollSummary): PaidDaysBreakup
   if ((s.weeklyOffWorkDays ?? 0) > 0) offDayWork.push({ code: 'WEEKLY_OFF_WORK', label: 'Worked on Sunday / weekly off', days: s.weeklyOffWorkDays, amount: s.weeklyOffWorkEarnings ?? 0 });
   if ((s.weeklyOffNormalDays ?? 0) > 0) offDayWork.push({ code: 'WEEKLY_OFF_NORMAL', label: 'Worked on Sunday after an absent day (paid as a normal day)', days: s.weeklyOffNormalDays!, amount: s.weeklyOffNormalEarnings ?? 0 });
   if ((s.holidayWorkDays ?? 0) > 0) offDayWork.push({ code: 'HOLIDAY_WORK', label: 'Worked on a paid holiday', days: s.holidayWorkDays, amount: s.holidayWorkEarnings ?? 0 });
+  const inr2 = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const extra: PaidDaysBreakup['extraPay']['rows'] = [];
+  if ((s.otEarnings ?? 0) > 0 && (s.totalOtHours ?? 0) > 0) {
+    extra.push({ code: 'OT', label: 'Overtime on working days (after shift hours)', quantity: `${r2(s.totalOtHours)} hrs`, rate: `${inr2(s.otRatePerHour > 0 ? s.otRatePerHour : s.otEarnings / s.totalOtHours)} / hr`, amount: s.otEarnings });
+  }
+  for (const r of offDayWork) extra.push({ code: r.code, label: r.label, quantity: `${r.days} day(s)`, rate: `${inr2(r.amount / r.days)} / day`, amount: r.amount });
   return {
     totalDays: s.monthDays,
     paidDays: s.payableDays,
@@ -131,5 +148,6 @@ export const buildPaidDaysBreakup = (s: EmployeePayrollSummary): PaidDaysBreakup
     weeklyOffDays, holidayDays, paidLeaveDays,
     unpaidDays: r2(s.lopDays),
     offDayWork,
+    extraPay: { rows: extra, total: r2(extra.reduce((a, r) => a + r.amount, 0)) },
   };
 };

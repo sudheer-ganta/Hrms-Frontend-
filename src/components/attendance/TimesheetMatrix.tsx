@@ -6,7 +6,7 @@ import { exportPayrollTimesheetCSV } from '../../lib/payrollExport';
 import { sheetRangeLabel } from '../../lib/attendanceSheetExport';
 import { EmployeeDrawer } from '../employees/EmployeeDrawer';
 import { DayAdjustmentModal } from './DayAdjustmentModal';
-import { LEGEND, STATUS_META, formatMinutes, metaFor } from '../../lib/attendanceDisplay';
+import { LEGEND, STATUS_META, formatMinutes, metaFor, siteLabel } from '../../lib/attendanceDisplay';
 import { formatBusinessDate } from '../../lib/businessDate';
 import { Calendar, Clock, X, LogIn, LogOut, FileSpreadsheet } from 'lucide-react';
 
@@ -125,7 +125,7 @@ export const TimesheetMatrix: React.FC<TimesheetMatrixProps> = ({
                     <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-mono mt-0.5">
                       <span className="text-brand-600 font-bold">{sheet.employeeCode}</span>
                       <span>•</span>
-                      <span className="truncate">{sheet.siteName ?? '-'}</span>
+                      <span className="truncate">{siteLabel(sheet.siteName, sheet.company)}</span>
                     </div>
                   </td>
                   <td className="p-2 text-center font-bold text-emerald-700 bg-emerald-50/50">{sheet.totals.presentDays}</td>

@@ -43,3 +43,7 @@ export const formatMinutes = (minutes: number | null | undefined): string => {
 };
 
 export const formatTimeOrDash = (t: string | null | undefined): string => (t ? t : '--:--');
+
+/** The location as shown in a list: Wellbeing staff read "Budigere / Wellbeing"; ColorMyles staff just the location. */
+export const siteLabel = (siteName: string | null | undefined, company?: string): string =>
+  company === 'wellbeing' ? `${siteName || '-'} / Wellbeing` : siteName || '-';

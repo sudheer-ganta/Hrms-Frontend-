@@ -7,7 +7,7 @@ import { useDataVersion, useLastUpdatedTime } from '../services/dataSync';
 import { AttendanceSource, EmployeeProfile, EmployeePayrollSummary } from '../types';
 import { istMonth } from '../lib/businessDate';
 import { errorMessage } from '../lib/apiError';
-import { Users, Search, Building2, Edit3, DollarSign, Download, Eye, Mail, Calendar, UserCheck, RefreshCw } from 'lucide-react';
+import { Users, Search, Edit3, DollarSign, Download, Eye, Mail, UserCheck, RefreshCw } from 'lucide-react';
 import { EmployeeDrawer } from '../components/employees/EmployeeDrawer';
 import { EditEmployeeModal } from '../components/employees/EditEmployeeModal';
 import { PayslipModal } from '../components/payroll/PayslipModal';
@@ -119,7 +119,7 @@ export const Employees: React.FC<EmployeesPageProps> = ({
     setOtBusy(emp.empCode);
     setOtError(null);
     try {
-      await api.updateEmployeeProfile(emp.empCode, { otEligible: next });
+      await api.updateEmployeeProfile(emp.empCode, { otEligible: next }, { quiet: true });
       setProfiles((prev) => prev.map((p) => (p.empCode === emp.empCode ? { ...p, otEligible: next } : p)));
     } catch (err) {
       setOtError(errorMessage(err, 'Could not change overtime'));
@@ -307,11 +307,8 @@ export const Employees: React.FC<EmployeesPageProps> = ({
                   <th className="py-3.5 px-2.5 md:px-4 whitespace-nowrap">ID</th>
                   <th className="py-3.5 px-2.5 md:px-4">Name</th>
                   <th className="hidden md:table-cell py-3.5 px-2.5 md:px-4">Job</th>
-                  <th className="hidden md:table-cell py-3.5 px-2.5 md:px-4 whitespace-nowrap">DOB</th>
-                  <th className="hidden md:table-cell py-3.5 px-2.5 md:px-4 whitespace-nowrap">Shift</th>
                   <th className="py-3.5 px-2.5 md:px-4 whitespace-nowrap text-center">OT</th>
                   <th className="hidden md:table-cell py-3.5 px-2.5 md:px-4 whitespace-nowrap">Company</th>
-                  <th className="hidden md:table-cell py-3.5 px-2.5 md:px-4 whitespace-nowrap">Location</th>
                   <th className="py-3.5 px-2.5 md:px-4 whitespace-nowrap">Monthly Salary</th>
                   <th className="hidden md:table-cell py-3.5 px-2.5 md:px-4 whitespace-nowrap">Days present this month</th>
                   <th className="hidden md:table-cell py-3.5 px-2.5 md:px-4 whitespace-nowrap">Expected Take-home</th>
@@ -368,25 +365,11 @@ export const Employees: React.FC<EmployeesPageProps> = ({
 
                       {/* Department / Designation */}
                       <td className="hidden md:table-cell py-3.5 px-2.5 md:px-4">
-                        <span className="font-semibold text-slate-800 block">{emp.department || '—'}</span>
-                        <span className="text-[10px] text-slate-400 block">{emp.designation || '—'}</span>
-                      </td>
-
-                      {/* DOB */}
-                      <td className="hidden md:table-cell py-3.5 px-2.5 md:px-4 text-slate-600 whitespace-nowrap">
-                        {emp.dob ? (
-                          <span className="inline-flex items-center gap-1.5 font-mono text-slate-700 text-xs font-medium">
-                            <Calendar className="w-3.5 h-3.5 text-[#1184b0] shrink-0" />
-                            {emp.dob}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 italic text-[11px]">—</span>
-                        )}
-                      </td>
-
-                      {/* Shift */}
-                      <td className="hidden md:table-cell py-3.5 px-2.5 md:px-4 whitespace-nowrap text-slate-600">
-                        {emp.shiftName ? emp.shiftName : <span className="text-slate-400 italic text-[11px]">Default</span>}
+                        {/* Only what exists: a blank department no longer leaves a dash above the designation. */}
+                        {emp.department && <span className="font-semibold text-slate-800 block">{emp.department}</span>}
+                        {emp.designation
+                          ? <span className={emp.department ? 'text-[10px] text-slate-400 block' : 'font-semibold text-slate-800 block'}>{emp.designation}</span>
+                          : !emp.department && <span className="text-slate-400">—</span>}
                       </td>
 
                       {/* OT switch */}
@@ -408,14 +391,6 @@ export const Employees: React.FC<EmployeesPageProps> = ({
                       <td className="hidden md:table-cell py-3.5 px-2.5 md:px-4 whitespace-nowrap">
                         <span className={`inline-flex px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${companyOf(emp) === 'wellbeing' ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-sky-50 border-sky-200 text-sky-700'}`}>
                           {companyOf(emp) === 'wellbeing' ? 'Wellbeing' : 'ColorMyles'}
-                        </span>
-                      </td>
-
-                      {/* Location */}
-                      <td className="hidden md:table-cell py-3.5 px-2.5 md:px-4 whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[11px] text-slate-700 font-medium">
-                          <Building2 className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                          {getLocationName(emp.location)}
                         </span>
                       </td>
 

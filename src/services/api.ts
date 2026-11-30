@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { notifyDataChanged } from './dataSync';
+import { notifyDataChanged, markOwnWrite } from './dataSync';
 import { normalizeError } from '../lib/apiError';
 import { askForOtp } from '../lib/otpPrompt';
 import type {
@@ -35,7 +35,10 @@ apiClient.interceptors.response.use(
     // Writes change shared data; previews and login do not.
     if (method !== 'get' && !url.includes('/payroll/preview') && !url.includes('/salary-preview') && !url.includes('/auth/login')) {
       clearApiCache();
-      notifyDataChanged();
+      // A "quiet" write is one the screen already shows (a switch the person just flipped): other screens and tabs
+      // still hear about it, but this one does not reload itself over the change it made.
+      if ((res.config as any)?._quiet) markOwnWrite();
+      else notifyDataChanged();
     }
     // A different user must never see the previous user's cached responses.
     if (url.includes('/auth/login') || url.includes('/auth/logout')) clearApiCache();
@@ -133,6 +136,7 @@ const del = async <T>(url: string): Promise<T> => (await apiClient.delete<Envelo
 
 export interface DayQuery {
   siteId?: string;
+  company?: 'colormyles' | 'wellbeing';
   fromDate?: string;
   toDate?: string;
   employeeCode?: string;
@@ -167,7 +171,7 @@ export const api = {
   getDashboardEmployees: (params: { date?: string; siteId?: string; company?: 'colormyles' | 'wellbeing'; category: DashboardListCategory }) => get<DashboardEmployeeList>('/attendance/stats/employees', params),
   getAttendanceDays: (params: DayQuery) => getRaw<AttendanceDaysResponse>('/attendance/days', params),
   getAttendanceCalendar: (month: string, employeeCode: string) => get<AttendanceCalendar>('/attendance/calendar', { month, employeeCode }),
-  getTimesheet: (params: { siteId?: string; fromDate: string; toDate: string; search?: string }) => get<TimesheetEmployee[]>('/attendance/timesheet', params),
+  getTimesheet: (params: { siteId?: string; company?: 'colormyles' | 'wellbeing'; fromDate: string; toDate: string; search?: string }) => get<TimesheetEmployee[]>('/attendance/timesheet', params),
   getRawPunches: (params: { sourceId?: string; fromDate?: string; toDate?: string; employeeCode?: string; search?: string; machineId?: string; origin?: 'DEVICE' | 'ESS_WEB'; page?: number; limit?: number }) =>
     getRaw<RawPunchResponse>('/attendance/raw-swipes', params),
   getTodayPunchStatus: (empCode?: string) => get<PunchStatus>('/attendance/punch/today', empCode ? { empCode } : undefined),
@@ -199,7 +203,10 @@ export const api = {
   // ---- employees
   getAllEmployees: () => get<EmployeeProfile[]>('/employees'),
   getEmployeeProfile: (empCode: string) => get<EmployeeProfile>(`/employees/${encodeURIComponent(empCode)}`),
-  updateEmployeeProfile: (empCode: string, payload: EmployeeProfileInput) => put<EmployeeProfile>(`/employees/${encodeURIComponent(empCode)}`, payload),
+  updateEmployeeProfile: (empCode: string, payload: EmployeeProfileInput, opts?: { quiet?: boolean }) =>
+    opts?.quiet
+      ? apiClient.put<Envelope<EmployeeProfile>>(`/employees/${encodeURIComponent(empCode)}`, payload, { _quiet: true } as object).then((r) => r.data.data)
+      : put<EmployeeProfile>(`/employees/${encodeURIComponent(empCode)}`, payload),
   previewSalary: (payload: EmployeeProfileInput) => post<SalaryBreakdown>('/employees/salary-preview', payload),
 
   // ---- payroll (display only: every figure is computed by the backend)

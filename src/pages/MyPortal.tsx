@@ -288,7 +288,8 @@ export const MyPortal: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+      {/* Overtime is shown only for people whose Overtime switch is on (Employees page). */}
+      <div className={`grid grid-cols-2 sm:grid-cols-3 ${profile && profile.otEligible !== false ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-3.5`}>
         <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Days paid</span>
           <div className="flex items-baseline gap-1 mt-1"><span className="text-2xl font-heading font-extrabold text-emerald-600">{payroll ? `${payroll.payableDays}d` : '—'}</span><span className="text-xs text-slate-400 font-medium">{payroll ? `/ ${payroll.elapsedDays}d elapsed` : ''}</span></div>
@@ -304,11 +305,13 @@ export const MyPortal: React.FC = () => {
           <span className="text-2xl font-heading font-extrabold text-rose-600 mt-1 block">{payroll ? `${payroll.lopDays}d` : '—'}</span>
           <span className="text-[10px] text-slate-500 block mt-0.5">{payroll ? `${payroll.halfDays} half-day, ${payroll.missedPunchDays} missed punch` : ''}</span>
         </div>
+        {profile && profile.otEligible !== false && (
         <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Overtime</span>
           <span className="text-2xl font-heading font-extrabold text-violet-600 mt-1 block">{payroll ? `${payroll.totalOtHours}h` : '—'}</span>
           <span className="text-[10px] text-violet-600 font-semibold block mt-0.5">{payroll && payroll.otEarnings > 0 ? `+${inr(payroll.otEarnings)} earned` : '0 OT pay'}</span>
         </div>
+        )}
         <div className="p-4 bg-gradient-to-br from-[#011638] to-[#1184b0] text-white rounded-2xl shadow-md flex flex-col justify-between col-span-2 sm:col-span-1">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-sky-200 block">{payroll?.isProvisional === false ? 'Net Pay' : 'Pay so far'}</span>
