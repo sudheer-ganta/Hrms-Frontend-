@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
+import { GlobalLoader } from './components/common/GlobalLoader';
 import { SyncModal } from './components/common/SyncModal';
 import { OtpPrompt } from './components/common/OtpPrompt';
 
@@ -122,6 +123,7 @@ const MainLayout: React.FC = () => {
 
   return (
     <div className="flex min-h-screen bg-gradient-to-br from-slate-50 via-sky-50/40 to-blue-50/60 text-slate-800 font-sans">
+      <GlobalLoader />
       {/* Sidebar — fixed on desktop, drawer on mobile */}
       <Sidebar
         sources={sources}

@@ -17,6 +17,17 @@ export interface AuditRow {
   changes: AuditChange[]; summary?: string; method?: string; path?: string; ip?: string;
 }
 export interface AuditPage { rows: AuditRow[]; total: number; page: number; pageSize: number }
+
+/** One sign-in, from login to logout, with what the person added, changed and deleted in between. */
+export interface AuditSession {
+  sessionId: string;
+  actorId?: string; actorName?: string; actorEmail?: string; actorRole?: string; ip?: string;
+  startedAt: string; lastActivityAt: string;
+  /** Absent when the person never signed out (closed the tab, or the session simply expired). */
+  signedOutAt?: string | null;
+  created: number; updated: number; deleted: number; actions: number;
+}
+export interface AuditSessionPage { rows: AuditSession[]; total: number; page: number; pageSize: number }
 export interface AuditMeta { entities: string[]; actors: { id: string; name?: string; email?: string; role?: string }[] }
 
 export interface ApiErrorDetail {

@@ -1,10 +1,11 @@
 import axios from 'axios';
 import { notifyDataChanged, markOwnWrite } from './dataSync';
+import { trackRequestStart, trackRequestEnd } from './loadingState';
 import { normalizeError } from '../lib/apiError';
 import { askForOtp } from '../lib/otpPrompt';
 import type {
   AttendanceCalendar, AttendanceDay, AttendanceDaysResponse, AttendanceRegularizationRequest, AttendanceSource, AttendanceStatus,
-  AuditMeta, AuditPage, CompanyHoliday, CreateRequestInput, DashboardEmployeeList, DashboardListCategory, DashboardStats, EmployeePayrollSummary, EmployeeProfile, EmployeeProfileInput,
+  AuditMeta, AuditPage, AuditSessionPage, CompanyHoliday, CreateRequestInput, DashboardEmployeeList, DashboardListCategory, DashboardStats, EmployeePayrollSummary, EmployeeProfile, EmployeeProfileInput,
   AttendanceCoverage, HRMSPolicySettings, HealthStatus, RulesDocument, LeaveBalance, LeaveType, OtAdjustments, Pagination, PayrollRunStatus, PolicyUpdate, PunchResult,
   PunchStatus, RawPunchResponse, SalaryBreakdown, SchedulerStatus, SendPayslipResponse, Site, SyncAllResult, SyncLogsResponse,
   SyncResult, TimesheetEmployee,
@@ -21,7 +22,10 @@ export const apiClient = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
+// Quiet background calls (heartbeat, live-update checks) must not light up the loading bar.
+const NOT_TRACKED = ['/realtime/', '/health', '/sync/scheduler/status'];
 apiClient.interceptors.request.use((config) => {
+  if (!NOT_TRACKED.some((p) => (config.url || '').includes(p))) { (config as any)._tracked = true; trackRequestStart(); }
   let token: string | null = null;
   try { token = localStorage.getItem(TOKEN_STORAGE_KEY); } catch { /* storage unavailable */ }
   if (token) config.headers.Authorization = `Bearer ${token}`;
@@ -30,6 +34,7 @@ apiClient.interceptors.request.use((config) => {
 
 apiClient.interceptors.response.use(
   (res) => {
+    if ((res.config as any)?._tracked) trackRequestEnd();
     const method = (res.config?.method || 'get').toLowerCase();
     const url = res.config?.url || '';
     // Writes change shared data; previews and login do not.
@@ -45,6 +50,7 @@ apiClient.interceptors.response.use(
     return res;
   },
   (error) => {
+    if (error?.config?._tracked) trackRequestEnd();
     const url: string = error?.config?.url || '';
     const n = normalizeError(error);
     // Two-step confirmation: the server wants an emailed code for this change. Ask for it, then repeat the same request.
@@ -157,6 +163,7 @@ export const api = {
   sendOtp: () => post<{ sentTo: string; expiresInSeconds: number }>('/auth/otp/send'),
   getAuditLog: (params: object) => get<AuditPage>('/audit', params),
   getAuditMeta: () => get<AuditMeta>('/audit/meta'),
+  getAuditSessions: (params: object) => get<AuditSessionPage>('/audit/sessions', params),
   getUsers: () => get<User[]>('/auth/users'),
   createUser: (payload: CreateUserInput) => post<User>('/auth/users', payload),
   deleteUser: (id: string) => del<{ deleted: boolean }>(`/auth/users/${id}`),

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ClipboardList, Search, RefreshCw, ChevronDown, ChevronRight, Download } from 'lucide-react';
 import { api } from '../services/api';
 import { errorMessage } from '../lib/apiError';
-import type { AuditRow, AuditMeta, AuditAction } from '../types';
+import type { AuditRow, AuditMeta, AuditAction, AuditSession } from '../types';
 
 const ACTION_WORDS: Record<AuditAction, { label: string; cls: string }> = {
   CREATE: { label: 'Added', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
@@ -17,13 +17,17 @@ const ACTION_WORDS: Record<AuditAction, { label: string; cls: string }> = {
 };
 const ROLE_WORDS: Record<string, string> = { SUPER_ADMIN: 'Admin', FOUNDER: 'Founder', HR: 'HR', EMPLOYEE: 'Employee' };
 const ENTITY_WORDS: Record<string, string> = {
-  employees: 'Employee', users: 'Login', policy_settings: 'Company settings', attendance_adjustments: 'Attendance correction',
+  employees: 'Employee', users: 'Login', machine_sync: 'Machine update', payslips: 'Payslip', policy_settings: 'Company settings', attendance_adjustments: 'Attendance correction',
   requests: 'Leave / request', payroll_adjustments: 'Monthly pay items', payroll_runs: 'Payroll month', sites: 'Location',
 };
 const entityWord = (e?: string) => (e ? ENTITY_WORDS[e] ?? e.replace(/_/g, ' ') : '');
 const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : String(v));
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const PAGE_SIZE = 50;
+const duration = (a: string, b?: string | null) => {
+  const mins = Math.max(0, Math.round((new Date(b ?? a).getTime() - new Date(a).getTime()) / 60000));
+  return mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${mins % 60} min`;
+};
 
 export const AuditLog: React.FC = () => {
   const [rows, setRows] = useState<AuditRow[]>([]);
@@ -39,12 +43,26 @@ export const AuditLog: React.FC = () => {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // "By sign-in" shows one row per login-to-logout; "All changes" is the detailed list (optionally for one sign-in).
+  const [view, setView] = useState<'changes' | 'sessions'>('sessions');
+  const [sessions, setSessions] = useState<AuditSession[]>([]);
+  const [sessionTotal, setSessionTotal] = useState(0);
+  const [sessionPage, setSessionPage] = useState(1);
+  const [onlySession, setOnlySession] = useState<AuditSession | null>(null);
+
+  const loadSessions = useCallback(async (p = 1) => {
+    setLoading(true); setError(null);
+    try {
+      const r = await api.getAuditSessions({ page: p, pageSize: 30, actor: actor || undefined, from: from ? `${from}T00:00:00+05:30` : undefined, to: to ? `${to}T23:59:59.999+05:30` : undefined });
+      setSessions(r.rows); setSessionTotal(r.total); setSessionPage(p);
+    } catch (e) { setError(errorMessage(e)); } finally { setLoading(false); }
+  }, [actor, from, to]);
 
   const query = useCallback((p: number, size = PAGE_SIZE) => ({
-    page: p, pageSize: size, search: search || undefined, actor: actor || undefined, entity: entity || undefined, action: action || undefined,
+    page: p, pageSize: size, search: search || undefined, actor: actor || undefined, entity: entity || undefined, action: action || undefined, session: onlySession?.sessionId,
     // IST day boundaries
     from: from ? `${from}T00:00:00+05:30` : undefined, to: to ? `${to}T23:59:59.999+05:30` : undefined,
-  }), [search, actor, entity, action, from, to]);
+  }), [search, actor, entity, action, from, to, onlySession]);
 
   const load = useCallback(async (p = 1) => {
     setLoading(true); setError(null);
@@ -54,7 +72,8 @@ export const AuditLog: React.FC = () => {
     } catch (e) { setError(errorMessage(e)); } finally { setLoading(false); }
   }, [query]);
 
-  useEffect(() => { void load(1); }, [load]);
+  useEffect(() => { if (view === 'changes') void load(1); }, [load, view]);
+  useEffect(() => { if (view === 'sessions') void loadSessions(1); }, [loadSessions, view]);
   useEffect(() => { api.getAuditMeta().then(setMeta).catch(() => undefined); }, []);
 
   const toggle = (id: string) => setOpen((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
@@ -82,38 +101,89 @@ export const AuditLog: React.FC = () => {
           <div className="rounded-xl bg-[#011638] p-2.5 text-white"><ClipboardList className="h-5 w-5" /></div>
           <div>
             <h1 className="font-heading text-xl font-extrabold text-slate-900">Activity Log</h1>
-            <p className="text-xs text-slate-500">Who did what, and what the value was before and after. Only the Admin can see this, and nobody can edit it.</p>
+            <p className="text-xs text-slate-500">Who signed in, what they added, changed or deleted, and what the value was before and after. Only the Admin can see this, and nobody can edit it.</p>
           </div>
         </div>
         <div className="flex gap-2">
           <button type="button" onClick={() => void exportCsv()} className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Download className="h-3.5 w-3.5" /> Download (latest 200)</button>
-          <button type="button" onClick={() => void load(page)} className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh</button>
+          <button type="button" onClick={() => void (view === 'sessions' ? loadSessions(sessionPage) : load(page))} className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh</button>
         </div>
       </div>
 
+      <div className="flex gap-1 rounded-2xl bg-slate-100 p-1 text-xs font-semibold w-fit" role="tablist">
+        {([['sessions', 'By sign-in'], ['changes', 'All changes']] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => { setView(id); if (id === 'sessions') setOnlySession(null); }}
+            className={`rounded-xl px-4 py-2 transition ${view === id ? 'bg-white text-[#1184b0] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>{label}</button>
+        ))}
+      </div>
+
+      {view === 'changes' && onlySession && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">
+          <span>Showing one sign-in: <strong>{onlySession.actorName || onlySession.actorEmail}</strong>, {when(onlySession.startedAt)}{onlySession.signedOutAt ? ` to ${when(onlySession.signedOutAt)}` : ' (no sign-out recorded)'}</span>
+          <button type="button" onClick={() => setOnlySession(null)} className="ml-auto rounded-lg border border-sky-300 bg-white px-2.5 py-1 font-semibold">Show everything</button>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-slate-200 bg-white p-3">
-        <label className="relative">
+        {view === 'changes' && <label className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, employee, field…" aria-label="Search" className={`${field} w-56 pl-8`} />
-        </label>
+        </label>}
         <select value={actor} onChange={(e) => setActor(e.target.value)} aria-label="Person" className={field}>
           <option value="">Everyone</option>
           {meta.actors.map((a) => <option key={a.id} value={a.id}>{a.name || a.email} ({ROLE_WORDS[a.role ?? ''] ?? a.role})</option>)}
         </select>
-        <select value={entity} onChange={(e) => setEntity(e.target.value)} aria-label="Record type" className={field}>
+        {view === 'changes' && <select value={entity} onChange={(e) => setEntity(e.target.value)} aria-label="Record type" className={field}>
           <option value="">All records</option>
           {meta.entities.map((e) => <option key={e} value={e}>{entityWord(e)}</option>)}
-        </select>
-        <select value={action} onChange={(e) => setAction(e.target.value)} aria-label="What happened" className={field}>
+        </select>}
+        {view === 'changes' && <select value={action} onChange={(e) => setAction(e.target.value)} aria-label="What happened" className={field}>
           <option value="">Everything</option>
           {(Object.keys(ACTION_WORDS) as AuditAction[]).map((a) => <option key={a} value={a}>{ACTION_WORDS[a].label}</option>)}
-        </select>
+        </select>}
         <label className="flex items-center gap-1 text-[11px] text-slate-500">From <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={field} /></label>
         <label className="flex items-center gap-1 text-[11px] text-slate-500">To <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={field} /></label>
       </div>
 
       {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">{error}</div>}
 
+      {view === 'sessions' && (
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+          <table className="w-full min-w-[820px] text-left text-xs">
+            <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+              <tr><th className="px-3 py-2">Who</th><th className="px-3 py-2">Signed in (IST)</th><th className="px-3 py-2">Signed out</th><th className="px-3 py-2">Time in</th><th className="px-3 py-2 text-center">Added</th><th className="px-3 py-2 text-center">Changed</th><th className="px-3 py-2 text-center">Deleted</th><th className="px-3 py-2" /></tr>
+            </thead>
+            <tbody>
+              {sessions.length === 0 && !loading && <tr><td colSpan={8} className="px-3 py-10 text-center text-slate-400">No sign-ins recorded for these filters yet.</td></tr>}
+              {sessions.map((s) => (
+                <tr key={s.sessionId} className="border-t border-slate-100 align-top hover:bg-slate-50/60">
+                  <td className="px-3 py-2"><div className="font-semibold text-slate-800">{s.actorName || s.actorEmail || 'Unknown'}</div><div className="text-[10px] text-slate-400">{ROLE_WORDS[s.actorRole ?? ''] ?? s.actorRole ?? ''}{s.ip ? ` · ${s.ip}` : ''}</div></td>
+                  <td className="whitespace-nowrap px-3 py-2 text-slate-600">{when(s.startedAt)}</td>
+                  <td className="whitespace-nowrap px-3 py-2">{s.signedOutAt ? <span className="text-slate-600">{when(s.signedOutAt)}</span> : <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700" title="Closed the tab, or the session expired, without pressing Sign out">No sign-out</span>}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-slate-600">{duration(s.startedAt, s.signedOutAt ?? s.lastActivityAt)}</td>
+                  <td className="px-3 py-2 text-center font-semibold text-emerald-700">{s.created}</td>
+                  <td className="px-3 py-2 text-center font-semibold text-sky-700">{s.updated}</td>
+                  <td className="px-3 py-2 text-center font-semibold text-rose-700">{s.deleted}</td>
+                  <td className="px-3 py-2 text-right"><button type="button" onClick={() => { setOnlySession(s); setView('changes'); }} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-[#1184b0] hover:bg-sky-50">See what they did</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {view === 'sessions' && (
+        <div className="flex items-center justify-between text-xs text-slate-500">
+          <span>{sessionTotal} sign-in{sessionTotal === 1 ? '' : 's'}</span>
+          <div className="flex items-center gap-2">
+            <button type="button" disabled={sessionPage <= 1 || loading} onClick={() => void loadSessions(sessionPage - 1)} className="rounded-lg border border-slate-200 bg-white px-3 py-1 disabled:opacity-40">Previous</button>
+            <span>Page {sessionPage} of {Math.max(1, Math.ceil(sessionTotal / 30))}</span>
+            <button type="button" disabled={sessionPage >= Math.ceil(sessionTotal / 30) || loading} onClick={() => void loadSessions(sessionPage + 1)} className="rounded-lg border border-slate-200 bg-white px-3 py-1 disabled:opacity-40">Next</button>
+          </div>
+        </div>
+      )}
+
+      {view === 'changes' && <>
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
         <table className="w-full min-w-[820px] text-left text-xs">
           <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
@@ -164,6 +234,7 @@ export const AuditLog: React.FC = () => {
           <button type="button" disabled={page >= pages || loading} onClick={() => void load(page + 1)} className="rounded-lg border border-slate-200 bg-white px-3 py-1 disabled:opacity-40">Next</button>
         </div>
       </div>
+      </>}
     </div>
   );
 };
