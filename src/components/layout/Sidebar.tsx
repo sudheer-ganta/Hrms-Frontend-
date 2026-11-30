@@ -16,6 +16,7 @@ import {
   PiggyBank,
   ClipboardCheck,
   Wallet,
+  ClipboardList,
   X
 } from 'lucide-react';
 import { AttendanceSource } from '../../types';
@@ -75,6 +76,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ sources, isOpen = false, onClo
     { to: '/sync-history', label: 'Attendance Updates', icon: History, iconColor: 'text-amber-500' },
     { to: '/settings', label: 'Settings', icon: Settings, iconColor: 'text-slate-500' },
     { to: '/user-management', label: 'Logins', icon: UserPlus, iconColor: 'text-brand-600' },
+    { to: '/activity-log', label: 'Activity Log', icon: ClipboardList, iconColor: 'text-violet-500' },
   ];
 
   const founderGroups: NavGroup[] = [

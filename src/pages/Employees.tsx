@@ -29,6 +29,7 @@ export const Employees: React.FC<EmployeesPageProps> = ({
   const [profiles, setProfiles] = useState<EmployeeProfile[]>([]);
   const [payrollSummaries, setPayrollSummaries] = useState<Record<string, EmployeePayrollSummary>>({});
   const [search, setSearch] = useState('');
+  const [companyFilter, setCompanyFilter] = useState<'all' | 'colormyles' | 'wellbeing'>('all');
   const [isLoading, setIsLoading] = useState(true);
 
   // Modal / Drawer states
@@ -82,8 +83,17 @@ export const Employees: React.FC<EmployeesPageProps> = ({
     loadData();
   }, [activeSourceId, dataVersion]);
 
-  // Filter by location & search
+  const companyOf = (emp: EmployeeProfile): 'colormyles' | 'wellbeing' => (emp.company === 'wellbeing' ? 'wellbeing' : 'colormyles');
+  const companyCounts = {
+    all: profiles.length,
+    colormyles: profiles.filter((e) => companyOf(e) === 'colormyles').length,
+    wellbeing: profiles.filter((e) => companyOf(e) === 'wellbeing').length,
+  };
+
+  // Filter by company, location & search
   const filtered = profiles.filter((emp) => {
+    if (companyFilter !== 'all' && companyOf(emp) !== companyFilter) return false;
+
     // Location filter
     if (activeSourceId !== 'all') {
       // location is the canonical site id, compared exactly
@@ -132,6 +142,7 @@ export const Employees: React.FC<EmployeesPageProps> = ({
       'Phone Number',
       'Department',
       'Designation',
+      'Company',
       'Primary Location',
       'Monthly Gross CTC (₹)',
       'Basic Salary (₹)',
@@ -156,6 +167,7 @@ export const Employees: React.FC<EmployeesPageProps> = ({
         emp.phone || '—',
         emp.department || '—',
         emp.designation || '—',
+        companyOf(emp) === 'wellbeing' ? 'Wellbeing' : 'ColorMyles',
         getLocationName(emp.location),
         emp.monthlyCtc || '',
         emp.basicSalary || '',
@@ -224,6 +236,24 @@ export const Employees: React.FC<EmployeesPageProps> = ({
         </div>
       </div>
 
+      {/* Company Tabs */}
+      <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Company">
+        {([['all', 'All companies'], ['colormyles', 'ColorMyles'], ['wellbeing', 'Wellbeing']] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={companyFilter === id}
+            onClick={() => setCompanyFilter(id)}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${
+              companyFilter === id ? 'bg-[#011638] text-white border-[#011638] shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            {label} <span className={`ml-1 ${companyFilter === id ? 'text-sky-200' : 'text-slate-400'}`}>{companyCounts[id]}</span>
+          </button>
+        ))}
+      </div>
+
       {/* Location Filter Tabs */}
       <LocationTabs
         sources={sources}
@@ -280,6 +310,7 @@ export const Employees: React.FC<EmployeesPageProps> = ({
                   <th className="hidden md:table-cell py-3.5 px-2.5 md:px-4 whitespace-nowrap">DOB</th>
                   <th className="hidden md:table-cell py-3.5 px-2.5 md:px-4 whitespace-nowrap">Shift</th>
                   <th className="py-3.5 px-2.5 md:px-4 whitespace-nowrap text-center">OT</th>
+                  <th className="hidden md:table-cell py-3.5 px-2.5 md:px-4 whitespace-nowrap">Company</th>
                   <th className="hidden md:table-cell py-3.5 px-2.5 md:px-4 whitespace-nowrap">Location</th>
                   <th className="py-3.5 px-2.5 md:px-4 whitespace-nowrap">Monthly Salary</th>
                   <th className="hidden md:table-cell py-3.5 px-2.5 md:px-4 whitespace-nowrap">Days present this month</th>
@@ -371,6 +402,13 @@ export const Employees: React.FC<EmployeesPageProps> = ({
                         >
                           <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition ${emp.otEligible !== false ? 'translate-x-4' : 'translate-x-0.5'}`} />
                         </button>
+                      </td>
+
+                      {/* Company */}
+                      <td className="hidden md:table-cell py-3.5 px-2.5 md:px-4 whitespace-nowrap">
+                        <span className={`inline-flex px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${companyOf(emp) === 'wellbeing' ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-sky-50 border-sky-200 text-sky-700'}`}>
+                          {companyOf(emp) === 'wellbeing' ? 'Wellbeing' : 'ColorMyles'}
+                        </span>
                       </td>
 
                       {/* Location */}

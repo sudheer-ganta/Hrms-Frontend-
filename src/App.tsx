@@ -6,6 +6,7 @@ import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { SyncModal } from './components/common/SyncModal';
+import { OtpPrompt } from './components/common/OtpPrompt';
 
 // Pages are loaded on first visit so the first screen downloads less JavaScript.
 const Login = lazy(() => import('./pages/Login').then((m) => ({ default: m.Login })));
@@ -18,6 +19,7 @@ const Holidays = lazy(() => import('./pages/Holidays').then((m) => ({ default: m
 const MyPortal = lazy(() => import('./pages/MyPortal').then((m) => ({ default: m.MyPortal })));
 const SyncHistory = lazy(() => import('./pages/SyncHistory').then((m) => ({ default: m.SyncHistory })));
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })));
+const AuditLog = lazy(() => import('./pages/AuditLog').then((m) => ({ default: m.AuditLog })));
 const UserManagement = lazy(() => import('./pages/UserManagement').then((m) => ({ default: m.UserManagement })));
 const OTCalculator = lazy(() => import('./pages/OTCalculator').then((m) => ({ default: m.OTCalculator })));
 const PayRun = lazy(() => import('./pages/PayRun').then((m) => ({ default: m.PayRun })));
@@ -295,11 +297,23 @@ const MainLayout: React.FC = () => {
               }
             />
 
+            {/* Super Admin only: who did what, old value, new value */}
+            <Route
+              path="/activity-log"
+              element={
+                <ProtectedRoute allowedRoles={['SUPER_ADMIN']}>
+                  <AuditLog />
+                </ProtectedRoute>
+              }
+            />
+
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           </Suspense>
         </main>
       </div>
+
+      <OtpPrompt />
 
       {/* Global Sync Modal */}
       <SyncModal

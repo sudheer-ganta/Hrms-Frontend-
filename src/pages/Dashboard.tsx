@@ -44,6 +44,9 @@ export const Dashboard: React.FC<DashboardPageProps> = ({
   const [allStats, setAllStats] = useState<DashboardStats | null>(null);
   // Only used when the server is older and does not send `bySite`: the per-location answer, asked for separately.
   const [fallback, setFallback] = useState<{ view: string; data: DashboardStats } | null>(null);
+  // Company filter: every number on the page is for this company only ('all' = both).
+  const [company, setCompany] = useState<'all' | 'colormyles' | 'wellbeing'>('all');
+  const companyParam = company === 'all' ? undefined : company;
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   // Charts and machine status are for people who want the detail; the four cards are what most people need.
@@ -54,14 +57,14 @@ export const Dashboard: React.FC<DashboardPageProps> = ({
   const [drawerEmployee, setDrawerEmployee] = useState<{ employeeCode: string; employeeName: string; siteName: string } | null>(null);
 
   const isToday = selectedDate === getTodayStr();
-  const currentView = `${selectedDate}|${activeSourceId}`;
+  const currentView = `${selectedDate}|${activeSourceId}|${company}`;
 
   const fetchStats = async () => {
     const requestId = ++latestRequest.current;
     setIsLoading(true);
     setError(null);
     try {
-      const data = await api.getDashboardStats({ date: selectedDate });
+      const data = await api.getDashboardStats({ date: selectedDate, company: companyParam });
       if (requestId !== latestRequest.current) return; // a newer request owns the screen
       setAllStats(data);
     } catch (err) {
@@ -77,7 +80,7 @@ export const Dashboard: React.FC<DashboardPageProps> = ({
   // Not tied to the location: changing the tab must not ask the server again.
   useEffect(() => {
     fetchStats();
-  }, [selectedDate, dataVersion]);
+  }, [selectedDate, dataVersion, company]);
 
   const allForDate = allStats && allStats.selectedDate === selectedDate ? allStats : null;
   const siteId = activeSourceId === 'all'
@@ -90,7 +93,7 @@ export const Dashboard: React.FC<DashboardPageProps> = ({
     if (!needsFallback) return;
     let cancelled = false;
     const view = currentView;
-    api.getDashboardStats({ date: selectedDate, siteId: activeSourceId })
+    api.getDashboardStats({ date: selectedDate, siteId: activeSourceId, company: companyParam })
       .then((data) => { if (!cancelled) setFallback({ view, data }); })
       .catch((err) => { if (!cancelled) setError(errorMessage(err, 'Failed to load dashboard data')); });
     return () => { cancelled = true; };
@@ -163,9 +166,31 @@ export const Dashboard: React.FC<DashboardPageProps> = ({
         <LocationTabs
           sources={sources}
           activeSourceId={activeSourceId}
-          onSelectSource={onSelectSource}
+          onSelectSource={(id) => { setCompany('all'); onSelectSource(id); }}
           showAllOption={true}
         />
+
+        {/* Company options: shown under the location tabs once a location with more than one company is chosen */}
+        {activeSourceId !== 'all' && (stats?.companyCounts?.wellbeing ?? 0) > 0 && (
+          <div className="flex flex-wrap items-center gap-2 pl-1" role="tablist" aria-label="Company">
+            {([['all', 'Both'], ['colormyles', 'ColorMyles'], ['wellbeing', 'Wellbeing']] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={company === id}
+                onClick={() => { if (id !== company) { setAllStats(null); setFallback(null); setCompany(id); } }}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                  company === id ? 'bg-[#011638] text-white border-[#011638] shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {label}
+                {stats?.companyCounts && id !== 'all' && <span className={`ml-1.5 ${company === id ? 'text-sky-200' : 'text-slate-400'}`}>{stats.companyCounts[id]}</span>}
+                {stats?.companyCounts && id === 'all' && <span className={`ml-1.5 ${company === id ? 'text-sky-200' : 'text-slate-400'}`}>{stats.companyCounts.colormyles + stats.companyCounts.wellbeing}</span>}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Date Filter & Stepper Bar */}
         <div className="bg-white border border-slate-200/80 rounded-2xl p-3.5 shadow-card flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
@@ -275,9 +300,10 @@ export const Dashboard: React.FC<DashboardPageProps> = ({
       {cardList && (
         <DashboardEmployeeModal
           category={cardList.category}
-          title={`${cardList.title} · ${activeSourceName}`}
+          title={`${cardList.title} · ${activeSourceName}${company !== 'all' ? ` · ${company === 'wellbeing' ? 'Wellbeing' : 'ColorMyles'}` : ''}`}
           date={selectedDate}
           siteId={siteId ?? 'all'}
+          company={companyParam}
           onClose={() => setCardList(null)}
           onSelectEmployee={(row) => {
             setCardList(null);

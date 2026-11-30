@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   Lock, 
@@ -10,9 +10,12 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { errorMessage } from '../lib/apiError';
+import { API_BASE } from '../services/api';
 
 export const Login: React.FC = () => {
   const [identifier, setIdentifier] = useState('');
+  // A sleeping server takes a while to start. Waking it now, while the person types their password, hides most of that wait.
+  useEffect(() => { fetch(`${API_BASE}/health`, { cache: 'no-store' }).catch(() => undefined); }, []);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);

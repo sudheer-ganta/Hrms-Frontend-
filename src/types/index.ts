@@ -5,8 +5,19 @@
 
 // ------------------------------------------------------------------ API contract
 export type ApiErrorCode =
-  | 'VALIDATION_ERROR' | 'UNAUTHENTICATED' | 'FORBIDDEN' | 'PASSWORD_CHANGE_REQUIRED' | 'NOT_FOUND' | 'CONFLICT'
+  | 'VALIDATION_ERROR' | 'UNAUTHENTICATED' | 'FORBIDDEN' | 'PASSWORD_CHANGE_REQUIRED' | 'OTP_REQUIRED' | 'OTP_INVALID' | 'NOT_FOUND' | 'CONFLICT'
   | 'BUSINESS_RULE' | 'UPSTREAM_FAILED' | 'SERVICE_UNAVAILABLE' | 'RATE_LIMITED' | 'INTERNAL';
+
+export type AuditAction = 'CREATE' | 'UPDATE' | 'DELETE' | 'LOGIN' | 'LOGIN_FAILED' | 'LOGOUT' | 'ACTION' | 'OTP_SENT' | 'OTP_FAILED';
+export interface AuditChange { field: string; oldValue?: unknown; newValue?: unknown }
+export interface AuditRow {
+  id: string; at: string; action: AuditAction;
+  actorId?: string; actorEmail?: string; actorName?: string; actorRole?: string;
+  entity?: string; entityId?: string; entityLabel?: string;
+  changes: AuditChange[]; summary?: string; method?: string; path?: string; ip?: string;
+}
+export interface AuditPage { rows: AuditRow[]; total: number; page: number; pageSize: number }
+export interface AuditMeta { entities: string[]; actors: { id: string; name?: string; email?: string; role?: string }[] }
 
 export interface ApiErrorDetail {
   field?: string;
@@ -212,6 +223,8 @@ export interface HourlyPunchDistribution {
 
 export interface DashboardStats {
   selectedDate: string;
+  /** People in this view per company (whichever company tab is chosen). Absent on an older server. */
+  companyCounts?: { colormyles: number; wellbeing: number };
   isFuture: boolean;
   totalWorkforce: number;
   presentCount: number;
@@ -422,6 +435,7 @@ export type PolicyUpdate = Partial<Pick<HRMSPolicySettings, 'shift' | 'shifts' |
 
 // ------------------------------------------------------------------ employees
 export type EmployeeStatus = 'active' | 'inactive' | 'resigned';
+export type EmployeeCompany = 'colormyles' | 'wellbeing';
 
 export interface EmployeeProfile {
   employeeId?: string;
@@ -436,6 +450,8 @@ export interface EmployeeProfile {
   department?: string;
   designation?: string;
   location?: string; // siteId
+  /** Company the employee is paid under. Absent = ColorMyles. */
+  company?: EmployeeCompany;
   operationsCategory?: string;
   gender?: 'Male' | 'Female' | 'Other';
   bloodGroup?: string;
@@ -491,7 +507,7 @@ export interface SalaryRevision {
 /** What a client may send when saving a profile (salary fields are INPUTS; the backend derives the rest). */
 export type EmployeeProfileInput = { salaryEffectiveFrom?: string } & Partial<Pick<EmployeeProfile,
   | 'name' | 'email' | 'phone' | 'dob' | 'gender' | 'bloodGroup' | 'emergencyContact'
-  | 'doj' | 'lastWorkingDay' | 'department' | 'designation' | 'location' | 'operationsCategory' | 'managerEmpCode' | 'managerName'
+  | 'doj' | 'lastWorkingDay' | 'department' | 'designation' | 'location' | 'company' | 'operationsCategory' | 'managerEmpCode' | 'managerName'
   | 'shiftName' | 'status' | 'otEligible' | 'otMultiplier' | 'notes'
   | 'monthlyCtc' | 'basicSalary' | 'da' | 'hra' | 'specialAllowance' | 'otherAllowance'
   | 'employeePf' | 'employerPf' | 'employeeEsic' | 'employerEsic' | 'professionalTax' | 'minimumBonus'

@@ -117,7 +117,7 @@ export const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({ isOpen, on
       const payload: EmployeeProfileInput = {
         name: form.name, email: form.email ?? '', phone: form.phone ?? '', dob: form.dob ?? '', doj: form.doj ?? '', lastWorkingDay: form.lastWorkingDay ?? '',
         gender: form.gender, bloodGroup: form.bloodGroup, emergencyContact: form.emergencyContact,
-        department: form.department, designation: form.designation, location: form.location ?? '',
+        department: form.department, designation: form.designation, location: form.location ?? '', company: form.company ?? 'colormyles',
         operationsCategory: form.operationsCategory, shiftName: form.shiftName ?? '', managerEmpCode: form.managerEmpCode ?? '', managerName: form.managerName,
         status: form.status, otEligible: form.otEligible, otMultiplier: form.otMultiplier, notes: form.notes,
         bankName: form.bankName, bankAccount: form.bankAccount, ifscCode: form.ifscCode, panNumber: form.panNumber,
@@ -194,6 +194,12 @@ export const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({ isOpen, on
                   <select value={form.location ?? ''} onChange={(e) => set('location', e.target.value || undefined)} className={cls}>
                     <option value="">—</option>
                     {sites.map((s) => (<option key={s.siteId} value={s.siteId}>{s.displayName}</option>))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Company</label>
+                  <select value={form.company ?? 'colormyles'} onChange={(e) => set('company', e.target.value as EmployeeProfile['company'])} className={cls}>
+                    <option value="colormyles">ColorMyles</option><option value="wellbeing">Wellbeing</option>
                   </select>
                 </div>
                 <div>

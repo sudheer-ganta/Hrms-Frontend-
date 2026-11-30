@@ -100,3 +100,36 @@ export const buildSlipView = (s: EmployeePayrollSummary): SlipView => {
     netPay: p.netPay,
   };
 };
+
+export interface PaidDaysBreakup {
+  totalDays: number;
+  paidDays: number;
+  workedDays: number;
+  weeklyOffDays: number;
+  holidayDays: number;
+  paidLeaveDays: number;
+  unpaidDays: number;
+  offDayWork: { code: string; label: string; days: number; amount: number }[];
+}
+
+/**
+ * How the paid days are made up. Display arithmetic only (mirrors the backend's payroll/paidDaysBreakup.ts, which the
+ * payslip email uses): "worked" is the remainder, so the lines always foot to the paid days.
+ */
+export const buildPaidDaysBreakup = (s: EmployeePayrollSummary): PaidDaysBreakup => {
+  const weeklyOffDays = s.weeklyOffs ?? 0;
+  const holidayDays = s.holidays ?? 0;
+  const paidLeaveDays = s.leaveDays ?? 0;
+  const offDayWork: PaidDaysBreakup['offDayWork'] = [];
+  if ((s.weeklyOffWorkDays ?? 0) > 0) offDayWork.push({ code: 'WEEKLY_OFF_WORK', label: 'Worked on Sunday / weekly off', days: s.weeklyOffWorkDays, amount: s.weeklyOffWorkEarnings ?? 0 });
+  if ((s.weeklyOffNormalDays ?? 0) > 0) offDayWork.push({ code: 'WEEKLY_OFF_NORMAL', label: 'Worked on Sunday after an absent day (paid as a normal day)', days: s.weeklyOffNormalDays!, amount: s.weeklyOffNormalEarnings ?? 0 });
+  if ((s.holidayWorkDays ?? 0) > 0) offDayWork.push({ code: 'HOLIDAY_WORK', label: 'Worked on a paid holiday', days: s.holidayWorkDays, amount: s.holidayWorkEarnings ?? 0 });
+  return {
+    totalDays: s.monthDays,
+    paidDays: s.payableDays,
+    workedDays: Math.max(0, r2(s.payableDays - weeklyOffDays - holidayDays - paidLeaveDays)),
+    weeklyOffDays, holidayDays, paidLeaveDays,
+    unpaidDays: r2(s.lopDays),
+    offDayWork,
+  };
+};

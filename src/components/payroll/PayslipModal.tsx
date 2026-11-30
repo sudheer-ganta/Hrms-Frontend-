@@ -4,7 +4,7 @@ import { EmployeePayrollSummary } from '../../types';
 import { api } from '../../services/api';
 import { errorMessage } from '../../lib/apiError';
 import { istMonth, monthLabel, monthOptions } from '../../lib/businessDate';
-import { PAYSLIP_COMPANY, buildSlipView, dotDate, periodLabel } from '../../lib/payslipLayout';
+import { PAYSLIP_COMPANY, buildSlipView, buildPaidDaysBreakup, dotDate, periodLabel } from '../../lib/payslipLayout';
 import { useAuth } from '../../context/AuthContext';
 
 interface PayslipModalProps {
@@ -150,8 +150,8 @@ export const PayslipModal: React.FC<PayslipModalProps> = ({ isOpen, onClose, emp
                     ['ESI IP Number', summary.esiNumber || '0'], // the template prints 0 when the employee has no ESI number
                     ['Designation', summary.designation],
                     ['Total Days', summary.monthDays],
-                    ['Days of Worked', summary.payableDays],
-                    ['Days Absent', summary.lopDays],
+                    ['Days Paid (incl. Sundays & holidays)', summary.payableDays],
+                    ['Days Absent / Unpaid', summary.lopDays],
                   ] as const).map(([label, value]) => (
                     <tr key={label}>
                       <td className="py-0.5 w-[55%]">{label}</td>
@@ -161,6 +161,33 @@ export const PayslipModal: React.FC<PayslipModalProps> = ({ isOpen, onClose, emp
                   ))}
                 </tbody></table>
               </div>
+
+              {(() => {
+                const bk = buildPaidDaysBreakup(summary);
+                const rows: [string, number][] = [
+                  ['Days worked', bk.workedDays], ['Sundays / weekly offs (paid)', bk.weeklyOffDays],
+                  ['Paid holidays', bk.holidayDays], ['Paid leave', bk.paidLeaveDays],
+                ];
+                return (
+                  <div className="px-6 pb-3 text-[12px]">
+                    <table className="w-full border-collapse"><tbody>
+                      <tr><th colSpan={2} className="border border-black px-2 py-1 text-left">How the {bk.paidDays} paid days are made up</th></tr>
+                      {rows.map(([l, v]) => (
+                        <tr key={l}><td className="border-x border-black px-2 py-0.5">{l}</td><td className="border-x border-black px-2 py-0.5 text-right">{v}</td></tr>
+                      ))}
+                      <tr className="font-semibold"><td className="border border-black px-2 py-0.5">Total days paid</td><td className="border border-black px-2 py-0.5 text-right">{bk.paidDays}</td></tr>
+                      {bk.offDayWork.length > 0 && (
+                        <>
+                          <tr><th colSpan={2} className="border border-black px-2 py-1 text-left">Extra pay for working on Sunday / holiday</th></tr>
+                          {bk.offDayWork.map((r) => (
+                            <tr key={r.code}><td className="border-x border-b border-black px-2 py-0.5">{r.label}: {r.days} day(s)</td><td className="border-x border-b border-black px-2 py-0.5 text-right">{money(r.amount)}</td></tr>
+                          ))}
+                        </>
+                      )}
+                    </tbody></table>
+                  </div>
+                );
+              })()}
 
               <div className="overflow-x-auto print:overflow-visible">
               <table className="w-full min-w-[560px] text-[13px] border-collapse">

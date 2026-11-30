@@ -16,11 +16,13 @@ interface DashboardEmployeeModalProps {
   date: string;
   /** Location id, or 'all'. */
   siteId: string;
+  /** Only this company's people; blank = both. */
+  company?: 'colormyles' | 'wellbeing';
   onClose: () => void;
   onSelectEmployee: (row: DashboardEmployeeRow) => void;
 }
 
-export const DashboardEmployeeModal: React.FC<DashboardEmployeeModalProps> = ({ category, title, date, siteId, onClose, onSelectEmployee }) => {
+export const DashboardEmployeeModal: React.FC<DashboardEmployeeModalProps> = ({ category, title, date, siteId, company, onClose, onSelectEmployee }) => {
   const [rows, setRows] = useState<DashboardEmployeeRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -29,11 +31,11 @@ export const DashboardEmployeeModal: React.FC<DashboardEmployeeModalProps> = ({ 
   const load = React.useCallback(() => {
     let cancelled = false;
     setError(null);
-    api.getDashboardEmployees({ date, siteId: siteId !== 'all' ? siteId : undefined, category })
+    api.getDashboardEmployees({ date, siteId: siteId !== 'all' ? siteId : undefined, company, category })
       .then((res) => { if (!cancelled) setRows(res.rows); })
       .catch((err) => { if (!cancelled) setError(errorMessage(err, 'Failed to load the employee list')); });
     return () => { cancelled = true; };
-  }, [date, siteId, category]);
+  }, [date, siteId, company, category]);
 
   useEffect(() => load(), [load, dataVersion]);
 

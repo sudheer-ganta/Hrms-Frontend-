@@ -1,9 +1,10 @@
 import axios from 'axios';
 import { notifyDataChanged } from './dataSync';
 import { normalizeError } from '../lib/apiError';
+import { askForOtp } from '../lib/otpPrompt';
 import type {
   AttendanceCalendar, AttendanceDay, AttendanceDaysResponse, AttendanceRegularizationRequest, AttendanceSource, AttendanceStatus,
-  CompanyHoliday, CreateRequestInput, DashboardEmployeeList, DashboardListCategory, DashboardStats, EmployeePayrollSummary, EmployeeProfile, EmployeeProfileInput,
+  AuditMeta, AuditPage, CompanyHoliday, CreateRequestInput, DashboardEmployeeList, DashboardListCategory, DashboardStats, EmployeePayrollSummary, EmployeeProfile, EmployeeProfileInput,
   AttendanceCoverage, HRMSPolicySettings, HealthStatus, RulesDocument, LeaveBalance, LeaveType, OtAdjustments, Pagination, PayrollRunStatus, PolicyUpdate, PunchResult,
   PunchStatus, RawPunchResponse, SalaryBreakdown, SchedulerStatus, SendPayslipResponse, Site, SyncAllResult, SyncLogsResponse,
   SyncResult, TimesheetEmployee,
@@ -43,6 +44,11 @@ apiClient.interceptors.response.use(
   (error) => {
     const url: string = error?.config?.url || '';
     const n = normalizeError(error);
+    // Two-step confirmation: the server wants an emailed code for this change. Ask for it, then repeat the same request.
+    if (n.code === 'OTP_REQUIRED' && error?.config && !error.config._otpRetried) {
+      const original = error.config;
+      return askForOtp((code) => apiClient.request({ ...original, headers: { ...original.headers, 'X-Otp-Code': code }, _otpRetried: true } as any));
+    }
     // Only an authentication failure ends the session (a 403 is a permission problem, not a logout).
     if (n.status === 401 && n.code === 'UNAUTHENTICATED' && !url.includes('/auth/login')) {
       clearApiCache();
@@ -142,6 +148,9 @@ export const api = {
   getMe: () => get<User>('/auth/me'),
   logout: () => post<{ loggedOut: boolean }>('/auth/logout'),
   changePassword: (currentPassword: string, newPassword: string) => post<AuthResponse>('/auth/change-password', { currentPassword, newPassword }),
+  sendOtp: () => post<{ sentTo: string; expiresInSeconds: number }>('/auth/otp/send'),
+  getAuditLog: (params: object) => get<AuditPage>('/audit', params),
+  getAuditMeta: () => get<AuditMeta>('/audit/meta'),
   getUsers: () => get<User[]>('/auth/users'),
   createUser: (payload: CreateUserInput) => post<User>('/auth/users', payload),
   deleteUser: (id: string) => del<{ deleted: boolean }>(`/auth/users/${id}`),
@@ -154,8 +163,8 @@ export const api = {
   updateSite: (siteId: string, payload: Partial<Pick<Site, 'displayName' | 'active'>> & { geo?: Site['geo'] | null }) => put<Site>(`/sources/sites/${siteId}`, payload),
 
   // ---- attendance (one resolver, one verdict per employee-day)
-  getDashboardStats: (params?: { date?: string; siteId?: string }) => get<DashboardStats>('/attendance/stats', params),
-  getDashboardEmployees: (params: { date?: string; siteId?: string; category: DashboardListCategory }) => get<DashboardEmployeeList>('/attendance/stats/employees', params),
+  getDashboardStats: (params?: { date?: string; siteId?: string; company?: 'colormyles' | 'wellbeing' }) => get<DashboardStats>('/attendance/stats', params),
+  getDashboardEmployees: (params: { date?: string; siteId?: string; company?: 'colormyles' | 'wellbeing'; category: DashboardListCategory }) => get<DashboardEmployeeList>('/attendance/stats/employees', params),
   getAttendanceDays: (params: DayQuery) => getRaw<AttendanceDaysResponse>('/attendance/days', params),
   getAttendanceCalendar: (month: string, employeeCode: string) => get<AttendanceCalendar>('/attendance/calendar', { month, employeeCode }),
   getTimesheet: (params: { siteId?: string; fromDate: string; toDate: string; search?: string }) => get<TimesheetEmployee[]>('/attendance/timesheet', params),
