@@ -11,6 +11,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { errorMessage } from '../lib/apiError';
 import { API_BASE } from '../services/api';
+import type { LoginCodeChallenge } from '../types/auth.types';
 
 export const Login: React.FC = () => {
   const [identifier, setIdentifier] = useState('');
@@ -21,9 +22,21 @@ export const Login: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const { login } = useAuth();
+  // Second step (only when the server asks for it): the code emailed after the password.
+  const [challenge, setChallenge] = useState<LoginCodeChallenge | null>(null);
+  const [code, setCode] = useState('');
+  const [resendMsg, setResendMsg] = useState<string | null>(null);
+
+  const { login, verifyLoginCode, resendLoginCode } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+
+  // Route by the role the server just returned (the session was stored by login() or verifyLoginCode()).
+  const goHome = () => {
+    let role: string | undefined;
+    try { role = JSON.parse(localStorage.getItem('etimehr_auth_user') || 'null')?.role; } catch { role = undefined; }
+    navigate(role === 'EMPLOYEE' ? '/my-dashboard' : '/', { replace: true });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,23 +48,46 @@ export const Login: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      await login(identifier, password);
-      
-      // Route by the role the server just returned (the session was stored by login()).
-      let role: string | undefined;
-      try { role = JSON.parse(localStorage.getItem('etimehr_auth_user') || 'null')?.role; } catch { role = undefined; }
-
-      if (role === 'EMPLOYEE') {
-        navigate('/my-dashboard', { replace: true });
-      } else {
-        navigate('/', { replace: true });
-      }
+      const next = await login(identifier, password);
+      if (next) { setChallenge(next); setCode(''); setResendMsg(null); return; }
+      goHome();
     } catch (err: any) {
       setError(errorMessage(err, 'Invalid email/employee ID or password.'));
     } finally {
       setLoading(false);
     }
   };
+
+  const handleVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!challenge) return;
+    if (!/^\d{6}$/.test(code.trim())) { setError('Enter the 6-digit code from your email.'); return; }
+    try {
+      setLoading(true);
+      setError(null);
+      await verifyLoginCode(challenge.challengeId, code.trim());
+      goHome();
+    } catch (err: any) {
+      setError(errorMessage(err, 'That code is wrong or has expired.'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (!challenge) return;
+    try {
+      setError(null);
+      setResendMsg(null);
+      const next = await resendLoginCode(challenge.challengeId);
+      setChallenge({ ...challenge, ...next });
+      setResendMsg(`A new code was sent to ${next.sentTo}.`);
+    } catch (err: any) {
+      setError(errorMessage(err, 'Could not send a new code.'));
+    }
+  };
+
+  const backToPassword = () => { setChallenge(null); setCode(''); setError(null); setResendMsg(null); setPassword(''); };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-[#011638] to-slate-900 flex items-center justify-center p-4 sm:p-6 text-slate-800 selection:bg-[#1184b0] selection:text-white relative overflow-hidden font-sans">
@@ -81,7 +117,41 @@ export const Login: React.FC = () => {
             </div>
           )}
 
+          {/* Step 2: the emailed code */}
+          {challenge && (
+            <form onSubmit={handleVerify} className="space-y-4">
+              <div className="text-center">
+                <p className="text-sm font-bold text-slate-900">Check your email</p>
+                <p className="text-xs text-slate-500 mt-1">We sent a 6-digit code to <span className="font-semibold text-slate-700">{challenge.sentTo}</span>. It expires in {Math.round(challenge.expiresInSeconds / 60)} minutes.</p>
+              </div>
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                placeholder="000000"
+                autoFocus
+                className="w-full text-center tracking-[0.5em] text-2xl font-bold py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-[#1184b0] focus:bg-white transition-all"
+              />
+              {resendMsg && <p className="text-[11px] text-emerald-700 text-center font-medium">{resendMsg}</p>}
+              <button
+                type="submit"
+                disabled={loading || code.length !== 6}
+                className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#1184b0] to-[#011638] hover:opacity-95 text-white font-bold text-xs tracking-wide uppercase transition-all shadow-lg shadow-[#1184b0]/25 flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-50"
+              >
+                {loading ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <><span>Verify and sign in</span><ArrowRight className="w-4 h-4" /></>}
+              </button>
+              <div className="flex items-center justify-between text-[11px]">
+                <button type="button" onClick={backToPassword} className="text-slate-500 hover:text-slate-700 font-semibold">Back</button>
+                <button type="button" onClick={handleResend} className="text-[#1184b0] hover:text-[#0d6c92] font-semibold">Send a new code</button>
+              </div>
+            </form>
+          )}
+
           {/* Form */}
+          {!challenge && (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
@@ -143,6 +213,7 @@ export const Login: React.FC = () => {
               )}
             </button>
           </form>
+          )}
 
           {/* Footer Information */}
           <div className="mt-8 pt-6 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">

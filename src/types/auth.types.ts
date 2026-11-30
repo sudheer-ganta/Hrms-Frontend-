@@ -19,6 +19,15 @@ export interface AuthResponse {
   user: User;
 }
 
+/** Returned instead of a session when the sign-in needs the emailed code as a second step. */
+export interface LoginCodeChallenge {
+  otpRequired: true;
+  challengeId: string;
+  /** The email address, masked (s*****r@lifekrafts.com). */
+  sentTo: string;
+  expiresInSeconds: number;
+}
+
 export interface CreateUserInput {
   email: string;
   name?: string;
@@ -32,7 +41,11 @@ export interface AuthContextType {
   token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (identifier: string, pass: string) => Promise<void>;
+  /** Resolves with null once signed in, or with the code request when the server wants the emailed code too. */
+  login: (identifier: string, pass: string) => Promise<LoginCodeChallenge | null>;
+  /** Second step: the emailed code finishes the sign-in. */
+  verifyLoginCode: (challengeId: string, code: string) => Promise<void>;
+  resendLoginCode: (challengeId: string) => Promise<LoginCodeChallenge>;
   logout: () => Promise<void>;
   /** Stores the fresh session returned by a successful password change. */
   completePasswordChange: (data: AuthResponse) => void;

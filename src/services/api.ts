@@ -9,7 +9,7 @@ import type {
   PunchStatus, RawPunchResponse, SalaryBreakdown, SchedulerStatus, SendPayslipResponse, Site, SyncAllResult, SyncLogsResponse,
   SyncResult, TimesheetEmployee,
 } from '../types';
-import type { AuthResponse, CreateUserInput, User } from '../types/auth.types';
+import type { AuthResponse, CreateUserInput, LoginCodeChallenge, User } from '../types/auth.types';
 
 export const API_BASE = import.meta.env?.VITE_API_URL || '/api';
 export const TOKEN_STORAGE_KEY = 'etimehr_auth_token';
@@ -148,7 +148,9 @@ export interface DayQuery {
 
 export const api = {
   // ---- auth
-  login: (identifier: string, password: string) => post<AuthResponse>('/auth/login', { identifier, password }),
+  login: (identifier: string, password: string) => post<AuthResponse | LoginCodeChallenge>('/auth/login', { identifier, password }),
+  verifyLoginCode: (challengeId: string, code: string) => post<AuthResponse>('/auth/login/verify', { challengeId, code }),
+  resendLoginCode: (challengeId: string) => post<LoginCodeChallenge>('/auth/login/resend', { challengeId }),
   getMe: () => get<User>('/auth/me'),
   logout: () => post<{ loggedOut: boolean }>('/auth/logout'),
   changePassword: (currentPassword: string, newPassword: string) => post<AuthResponse>('/auth/change-password', { currentPassword, newPassword }),

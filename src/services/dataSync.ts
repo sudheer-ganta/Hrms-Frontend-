@@ -98,81 +98,89 @@ const checkServerRevision = async () => {
   }
 };
 
-// Connect to Server-Sent Events (SSE) for instant cross-user / cross-device updates
+let connecting = false;
+
+// While the stream is down: poll now and then, and try to reconnect with a growing delay.
+const scheduleReconnect = () => {
+  if (!fallbackPollTimer) fallbackPollTimer = setInterval(checkServerRevision, 25000);
+  reconnectAttempts++;
+  const delay = Math.min(30000, 2000 * Math.pow(1.5, reconnectAttempts));
+  if (reconnectTimer) clearTimeout(reconnectTimer);
+  reconnectTimer = setTimeout(() => { initRealtimeSync(); }, delay);
+};
+
+/**
+ * Connect to Server-Sent Events (SSE) for instant cross-user / cross-device updates.
+ * The stream cannot send a header, so it is opened with a short-lived single-use ticket (never the login token, which
+ * would end up in web addresses, logs and history). A fresh ticket is asked for on every (re)connect.
+ */
 export const initRealtimeSync = () => {
   if (typeof window === 'undefined') return;
   if (eventSource && eventSource.readyState !== EventSource.CLOSED) return;
+  if (connecting) return;
 
   const token = localStorage.getItem(TOKEN_STORAGE_KEY);
   if (!token) return;
 
-  try {
-    const url = `${API_BASE}/realtime/stream?token=${encodeURIComponent(token)}`;
-    eventSource = new EventSource(url);
+  connecting = true;
+  void (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/realtime/ticket`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}' });
+      if (!res.ok) throw new Error(`ticket ${res.status}`);
+      const ticket: string | undefined = (await res.json())?.data?.ticket;
+      if (!ticket) throw new Error('no ticket');
 
-    eventSource.addEventListener('init', (e: MessageEvent) => {
-      try {
-        const data = JSON.parse(e.data);
-        if (data?.revision) {
-          currentKnownRevision = Math.max(currentKnownRevision, data.revision);
+      eventSource = new EventSource(`${API_BASE}/realtime/stream?ticket=${encodeURIComponent(ticket)}`);
+
+      eventSource.addEventListener('init', (e: MessageEvent) => {
+        try {
+          const data = JSON.parse(e.data);
+          if (data?.revision) currentKnownRevision = Math.max(currentKnownRevision, data.revision);
+        } catch {
+          // ignore parse error
         }
-      } catch {
-        // ignore parse error
-      }
-    });
+      });
 
-    eventSource.addEventListener('change', (e: MessageEvent) => {
-      try {
-        const data = JSON.parse(e.data);
-        if (data?.revision && data.revision > currentKnownRevision) {
-          currentKnownRevision = data.revision;
-          if (Date.now() < ownWriteUntil) {
-            // Our own quiet save: the screen is already right. Just make sure nothing stale is reused.
-            clearApiCache();
-            if (broadcastChannel) { try { broadcastChannel.postMessage({ type: 'DATA_CHANGED', timestamp: Date.now() }); } catch { /* ignore */ } }
-            return;
+      eventSource.addEventListener('change', (e: MessageEvent) => {
+        try {
+          const data = JSON.parse(e.data);
+          if (data?.revision && data.revision > currentKnownRevision) {
+            currentKnownRevision = data.revision;
+            if (Date.now() < ownWriteUntil) {
+              // Our own quiet save: the screen is already right. Just make sure nothing stale is reused.
+              clearApiCache();
+              if (broadcastChannel) { try { broadcastChannel.postMessage({ type: 'DATA_CHANGED', timestamp: Date.now() }); } catch { /* ignore */ } }
+              return;
+            }
+            notifyDataChanged(false);
           }
-          notifyDataChanged(false);
+        } catch {
+          // ignore parse error
         }
-      } catch {
-        // ignore parse error
-      }
-    });
+      });
 
-    eventSource.onopen = () => {
-      reconnectAttempts = 0;
-      // Stop fallback polling when SSE is active
-      if (fallbackPollTimer) {
-        clearInterval(fallbackPollTimer);
-        fallbackPollTimer = undefined;
-      }
-    };
+      eventSource.onopen = () => {
+        reconnectAttempts = 0;
+        // Stop fallback polling when SSE is active
+        if (fallbackPollTimer) {
+          clearInterval(fallbackPollTimer);
+          fallbackPollTimer = undefined;
+        }
+      };
 
-    eventSource.onerror = () => {
-      if (eventSource) {
-        eventSource.close();
-        eventSource = null;
-      }
-
-      // Start fallback poll while disconnected
-      if (!fallbackPollTimer) {
-        fallbackPollTimer = setInterval(checkServerRevision, 25000);
-      }
-
-      // Exponential backoff reconnect
-      reconnectAttempts++;
-      const delay = Math.min(30000, 2000 * Math.pow(1.5, reconnectAttempts));
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      reconnectTimer = setTimeout(() => {
-        initRealtimeSync();
-      }, delay);
-    };
-  } catch {
-    // SSE not supported or network error; fallback poll
-    if (!fallbackPollTimer) {
-      fallbackPollTimer = setInterval(checkServerRevision, 25000);
+      eventSource.onerror = () => {
+        if (eventSource) {
+          eventSource.close();
+          eventSource = null;
+        }
+        scheduleReconnect(); // the ticket was single-use: the next connect asks for a new one
+      };
+    } catch {
+      scheduleReconnect();
+    } finally {
+      connecting = false;
     }
-  }
+  })();
 };
 
 export const disconnectRealtimeSync = () => {
