@@ -29,6 +29,7 @@ export const PayslipModal: React.FC<PayslipModalProps> = ({ isOpen, onClose, emp
   const [emailSending, setEmailSending] = useState(false);
   const [emailStatus, setEmailStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const payslipRef = useRef<HTMLDivElement>(null);
+  const [downloading, setDownloading] = useState(false); // (a hook: it must sit above the early return below)
 
   useEffect(() => { if (initialMonth) setMonth(initialMonth); }, [initialMonth]);
 
@@ -65,7 +66,6 @@ export const PayslipModal: React.FC<PayslipModalProps> = ({ isOpen, onClose, emp
     }
   };
 
-  const [downloading, setDownloading] = useState(false);
   const handleDownload = async () => {
     if (!summary) return;
     setDownloading(true);
