@@ -8,6 +8,7 @@ import { api, refreshApiData } from '../services/api';
 import { useDataVersion } from '../services/dataSync';
 import { SyncLog, Pagination, AttendanceSource } from '../types';
 import { History, RefreshCw, X } from 'lucide-react';
+import { ManualChanges } from '../components/attendance/ManualChanges';
 
 // What the machine-update result is called on screen.
 const RESULT_WORDS: Record<string, string> = { SUCCESS: 'Done', RUNNING: 'Updating…', FAILED: 'Did not work', PARTIAL: 'Partly done' };
@@ -37,6 +38,8 @@ export const SyncHistory: React.FC<SyncHistoryPageProps> = ({
     totalPages: 1,
   });
 
+  // Two lists: what the machines delivered, and what people changed by hand.
+  const [tab, setTab] = useState<'machine' | 'manual'>('machine');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -66,8 +69,8 @@ export const SyncHistory: React.FC<SyncHistoryPageProps> = ({
 
   const dataVersion = useDataVersion();
   useEffect(() => {
-    fetchLogs(1, pagination.limit);
-  }, [activeSourceId, statusFilter, dataVersion]);
+    if (tab === 'machine') fetchLogs(1, pagination.limit);
+  }, [activeSourceId, statusFilter, dataVersion, tab]);
 
   return (
     <div className="space-y-5 animate-in fade-in duration-300">
@@ -80,7 +83,7 @@ export const SyncHistory: React.FC<SyncHistoryPageProps> = ({
               <span>Attendance Updates</span>
             </h1>
             <p className="text-xs text-slate-500 font-sans mt-0.5">
-              Every time attendance was collected from the machines, by itself or by a person, and whether it worked
+              Attendance collected from the machines, and the changes people made to a day by hand
             </p>
           </div>
           <button
@@ -93,14 +96,26 @@ export const SyncHistory: React.FC<SyncHistoryPageProps> = ({
           </button>
         </div>
 
-        <LocationTabs
-          sources={sources}
-          activeSourceId={activeSourceId}
-          onSelectSource={onSelectSource}
-          showAllOption={true}
-        />
+        <div className="flex gap-1 rounded-2xl bg-slate-100 p-1 text-xs font-semibold w-fit" role="tablist">
+          {([['machine', 'Machine updates'], ['manual', 'Manual changes']] as const).map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+              className={`rounded-xl px-4 py-2 transition ${tab === id ? 'bg-white text-brand-600 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>{label}</button>
+          ))}
+        </div>
+
+        {tab === 'machine' && (
+          <LocationTabs
+            sources={sources}
+            activeSourceId={activeSourceId}
+            onSelectSource={onSelectSource}
+            showAllOption={true}
+          />
+        )}
       </div>
 
+      {tab === 'manual' && <ManualChanges />}
+
+      {tab === 'machine' && (<>
       {/* Filter Toolbar */}
       <div className="flex items-center justify-between bg-white border border-slate-200/80 rounded-2xl p-4 shadow-card">
         <div className="flex items-center gap-2">
@@ -254,6 +269,7 @@ export const SyncHistory: React.FC<SyncHistoryPageProps> = ({
           </>
         )}
       </div>
+      </>)}
 
       {/* Detail Modal */}
       {selectedLog && (

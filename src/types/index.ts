@@ -18,6 +18,27 @@ export interface AuditRow {
 }
 export interface AuditPage { rows: AuditRow[]; total: number; page: number; pageSize: number }
 
+/** A manual change to one employee's day (absent to on duty, work from home, leave, a fixed punch). */
+export interface AttendanceAdjustmentRow {
+  id: string;
+  employeeCode: string;
+  employeeName: string | null;
+  businessDate: string;
+  kind: 'ON_DUTY' | 'WORK_FROM_HOME' | 'LEAVE' | 'MISSED_PUNCH';
+  status: 'ACTIVE' | 'REVOKED';
+  reason: string | null;
+  paid: boolean;
+  fraction: number;
+  leaveType: string | null;
+  inTime: string | null;
+  outTime: string | null;
+  approvedBy: string;
+  approvedAt: string;
+  revokedBy: string | null;
+  revokedAt: string | null;
+  revokeReason: string | null;
+}
+
 /** One sign-in, from login to logout, with what the person added, changed and deleted in between. */
 export interface AuditSession {
   sessionId: string;

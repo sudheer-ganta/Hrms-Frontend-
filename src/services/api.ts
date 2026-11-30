@@ -5,7 +5,7 @@ import { normalizeError } from '../lib/apiError';
 import { askForOtp } from '../lib/otpPrompt';
 import type {
   AttendanceCalendar, AttendanceDay, AttendanceDaysResponse, AttendanceRegularizationRequest, AttendanceSource, AttendanceStatus,
-  AuditMeta, AuditPage, AuditSessionPage, CompanyHoliday, CreateRequestInput, DashboardEmployeeList, DashboardListCategory, DashboardStats, EmployeePayrollSummary, EmployeeProfile, EmployeeProfileInput,
+  AttendanceAdjustmentRow, AuditMeta, AuditPage, AuditSessionPage, CompanyHoliday, CreateRequestInput, DashboardEmployeeList, DashboardListCategory, DashboardStats, EmployeePayrollSummary, EmployeeProfile, EmployeeProfileInput,
   AttendanceCoverage, HRMSPolicySettings, HealthStatus, RulesDocument, LeaveBalance, LeaveType, OtAdjustments, Pagination, PayrollRunStatus, PolicyUpdate, PunchResult,
   PunchStatus, RawPunchResponse, SalaryBreakdown, SchedulerStatus, SendPayslipResponse, Site, SyncAllResult, SyncLogsResponse,
   SyncResult, TimesheetEmployee,
@@ -164,6 +164,8 @@ export const api = {
   getAuditLog: (params: object) => get<AuditPage>('/audit', params),
   getAuditMeta: () => get<AuditMeta>('/audit/meta'),
   getAuditSessions: (params: object) => get<AuditSessionPage>('/audit/sessions', params),
+  getAttendanceAdjustments: (params: { page?: number; limit?: number; status?: string; kind?: string; employeeCode?: string }) =>
+    getRaw<{ data: AttendanceAdjustmentRow[]; pagination: Pagination }>('/attendance/adjustments', params),
   getUsers: () => get<User[]>('/auth/users'),
   createUser: (payload: CreateUserInput) => post<User>('/auth/users', payload),
   deleteUser: (id: string) => del<{ deleted: boolean }>(`/auth/users/${id}`),
