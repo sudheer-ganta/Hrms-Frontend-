@@ -18,7 +18,6 @@ const RawSwipes = lazy(() => import('./pages/RawSwipes').then((m) => ({ default:
 const Employees = lazy(() => import('./pages/Employees').then((m) => ({ default: m.Employees })));
 const Holidays = lazy(() => import('./pages/Holidays').then((m) => ({ default: m.Holidays })));
 const MyPortal = lazy(() => import('./pages/MyPortal').then((m) => ({ default: m.MyPortal })));
-const SyncHistory = lazy(() => import('./pages/SyncHistory').then((m) => ({ default: m.SyncHistory })));
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })));
 const AuditLog = lazy(() => import('./pages/AuditLog').then((m) => ({ default: m.AuditLog })));
 const UserManagement = lazy(() => import('./pages/UserManagement').then((m) => ({ default: m.UserManagement })));
@@ -269,16 +268,7 @@ const MainLayout: React.FC = () => {
             />
             <Route
               path="/sync-history"
-              element={
-                <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'FOUNDER']}>
-                  <SyncHistory
-                    sources={sources}
-                    activeSourceId={activeSourceId}
-                    onSelectSource={setActiveSourceId}
-                    onOpenSync={handleOpenSync}
-                  />
-                </ProtectedRoute>
-              }
+              element={<Navigate to="/activity-log?tab=machine" replace />}
             />
             <Route
               path="/settings"
@@ -299,12 +289,17 @@ const MainLayout: React.FC = () => {
               }
             />
 
-            {/* Super Admin only: who did what, old value, new value */}
+            {/* One log for everything: who did what (Super Admin), machine updates, manual attendance changes */}
             <Route
               path="/activity-log"
               element={
-                <ProtectedRoute allowedRoles={['SUPER_ADMIN']}>
-                  <AuditLog />
+                <ProtectedRoute allowedRoles={['SUPER_ADMIN', 'FOUNDER']}>
+                  <AuditLog
+                    sources={sources}
+                    activeSourceId={activeSourceId}
+                    onSelectSource={setActiveSourceId}
+                    onOpenSync={handleOpenSync}
+                  />
                 </ProtectedRoute>
               }
             />

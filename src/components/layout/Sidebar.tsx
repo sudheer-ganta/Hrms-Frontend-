@@ -6,7 +6,6 @@ import {
   LayoutDashboard,
   CalendarCheck2,
   Users,
-  History,
   Settings,
   Building2,
   PartyPopper,
@@ -73,7 +72,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ sources, isOpen = false, onClo
   ];
 
   const systemItems: NavItem[] = [
-    { to: '/sync-history', label: 'Attendance Updates', icon: History, iconColor: 'text-amber-500' },
     { to: '/settings', label: 'Settings', icon: Settings, iconColor: 'text-slate-500' },
     { to: '/user-management', label: 'Logins', icon: UserPlus, iconColor: 'text-brand-600' },
     { to: '/activity-log', label: 'Activity Log', icon: ClipboardList, iconColor: 'text-violet-500' },

@@ -1,8 +1,21 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ClipboardList, Search, RefreshCw, ChevronDown, ChevronRight, Download } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { SyncHistory } from './SyncHistory';
+import { ManualChanges } from '../components/attendance/ManualChanges';
 import { api } from '../services/api';
 import { errorMessage } from '../lib/apiError';
-import type { AuditRow, AuditMeta, AuditAction, AuditSession } from '../types';
+import type { AuditRow, AuditMeta, AuditAction, AuditSession, AttendanceSource } from '../types';
+
+interface ActivityLogProps {
+  sources: AttendanceSource[];
+  activeSourceId: string;
+  onSelectSource: (id: string) => void;
+  onOpenSync: (sourceId?: string) => void;
+}
+
+type LogTab = 'sessions' | 'changes' | 'machine' | 'manual';
 
 const ACTION_WORDS: Record<AuditAction, { label: string; cls: string }> = {
   CREATE: { label: 'Added', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
@@ -29,7 +42,14 @@ const duration = (a: string, b?: string | null) => {
   return mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${mins % 60} min`;
 };
 
-export const AuditLog: React.FC = () => {
+export const AuditLog: React.FC<ActivityLogProps> = ({ sources, activeSourceId, onSelectSource, onOpenSync }) => {
+  const { isSuperAdmin } = useAuth();
+  const [params, setParams] = useSearchParams();
+  // Everything that happened, in one place. Only the Super Admin sees who-changed-what; the attendance lists are for admins too.
+  const allowed: LogTab[] = isSuperAdmin ? ['sessions', 'changes', 'machine', 'manual'] : ['machine', 'manual'];
+  const wanted = params.get('tab') as LogTab | null;
+  const topTab: LogTab = wanted && allowed.includes(wanted) ? wanted : allowed[0];
+  const setTopTab = (t: LogTab) => setParams({ tab: t }, { replace: true });
   const [rows, setRows] = useState<AuditRow[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -44,7 +64,8 @@ export const AuditLog: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // "By sign-in" shows one row per login-to-logout; "All changes" is the detailed list (optionally for one sign-in).
-  const [view, setView] = useState<'changes' | 'sessions'>('sessions');
+  const view: 'changes' | 'sessions' = topTab === 'changes' ? 'changes' : 'sessions';
+  const setView = (v: 'changes' | 'sessions') => setTopTab(v);
   const [sessions, setSessions] = useState<AuditSession[]>([]);
   const [sessionTotal, setSessionTotal] = useState(0);
   const [sessionPage, setSessionPage] = useState(1);
@@ -72,9 +93,9 @@ export const AuditLog: React.FC = () => {
     } catch (e) { setError(errorMessage(e)); } finally { setLoading(false); }
   }, [query]);
 
-  useEffect(() => { if (view === 'changes') void load(1); }, [load, view]);
-  useEffect(() => { if (view === 'sessions') void loadSessions(1); }, [loadSessions, view]);
-  useEffect(() => { api.getAuditMeta().then(setMeta).catch(() => undefined); }, []);
+  useEffect(() => { if (topTab === 'changes') void load(1); }, [load, topTab]);
+  useEffect(() => { if (topTab === 'sessions') void loadSessions(1); }, [loadSessions, topTab]);
+  useEffect(() => { if (isSuperAdmin) api.getAuditMeta().then(setMeta).catch(() => undefined); }, [isSuperAdmin]);
 
   const toggle = (id: string) => setOpen((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
@@ -94,28 +115,55 @@ export const AuditLog: React.FC = () => {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const field = 'rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs focus:border-[#1184b0] focus:outline-none';
 
-  return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-[#011638] p-2.5 text-white"><ClipboardList className="h-5 w-5" /></div>
-          <div>
-            <h1 className="font-heading text-xl font-extrabold text-slate-900">Activity Log</h1>
-            <p className="text-xs text-slate-500">Who signed in, what they added, changed or deleted, and what the value was before and after. Only the Admin can see this, and nobody can edit it.</p>
-          </div>
+  const TAB_WORDS: Record<LogTab, string> = {
+    sessions: 'By sign-in', changes: 'All changes', machine: 'Machine updates', manual: 'Manual attendance changes',
+  };
+  const showAuditTools = topTab === 'sessions' || topTab === 'changes';
+
+  const header = (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-3">
+        <div className="rounded-xl bg-[#011638] p-2.5 text-white"><ClipboardList className="h-5 w-5" /></div>
+        <div>
+          <h1 className="font-heading text-xl font-extrabold text-slate-900">Activity Log</h1>
+          <p className="text-xs text-slate-500">Everything in one place: who signed in and what they changed, what the machines delivered, and what people changed by hand. Nobody can edit this log.</p>
         </div>
+      </div>
+      {showAuditTools && (
         <div className="flex gap-2">
           <button type="button" onClick={() => void exportCsv()} className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Download className="h-3.5 w-3.5" /> Download (latest 200)</button>
-          <button type="button" onClick={() => void (view === 'sessions' ? loadSessions(sessionPage) : load(page))} className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh</button>
+          <button type="button" onClick={() => void (topTab === 'sessions' ? loadSessions(sessionPage) : load(page))} className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh</button>
         </div>
-      </div>
+      )}
+    </div>
+  );
 
-      <div className="flex gap-1 rounded-2xl bg-slate-100 p-1 text-xs font-semibold w-fit" role="tablist">
-        {([['sessions', 'By sign-in'], ['changes', 'All changes']] as const).map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => { setView(id); if (id === 'sessions') setOnlySession(null); }}
-            className={`rounded-xl px-4 py-2 transition ${view === id ? 'bg-white text-[#1184b0] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>{label}</button>
-        ))}
+  const tabStrip = (
+    <div className="flex flex-wrap gap-1 rounded-2xl bg-slate-100 p-1 text-xs font-semibold w-fit" role="tablist">
+      {allowed.map((id) => (
+        <button key={id} type="button" role="tab" aria-selected={topTab === id} onClick={() => { setTopTab(id); if (id === 'sessions') setOnlySession(null); }}
+          className={`rounded-xl px-4 py-2 transition ${topTab === id ? 'bg-white text-[#1184b0] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>{TAB_WORDS[id]}</button>
+      ))}
+    </div>
+  );
+
+  // The two attendance lists live in the same log, as their own tabs.
+  if (topTab === 'machine' || topTab === 'manual') {
+    return (
+      <div className="space-y-5">
+        {header}
+        {tabStrip}
+        {topTab === 'machine'
+          ? <SyncHistory sources={sources} activeSourceId={activeSourceId} onSelectSource={onSelectSource} onOpenSync={onOpenSync} />
+          : <ManualChanges />}
       </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      {header}
+      {tabStrip}
 
       {view === 'changes' && onlySession && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">

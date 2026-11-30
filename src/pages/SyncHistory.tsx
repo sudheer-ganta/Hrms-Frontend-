@@ -8,7 +8,6 @@ import { api, refreshApiData } from '../services/api';
 import { useDataVersion } from '../services/dataSync';
 import { SyncLog, Pagination, AttendanceSource } from '../types';
 import { History, RefreshCw, X } from 'lucide-react';
-import { ManualChanges } from '../components/attendance/ManualChanges';
 
 // What the machine-update result is called on screen.
 const RESULT_WORDS: Record<string, string> = { SUCCESS: 'Done', RUNNING: 'Updating…', FAILED: 'Did not work', PARTIAL: 'Partly done' };
@@ -38,8 +37,6 @@ export const SyncHistory: React.FC<SyncHistoryPageProps> = ({
     totalPages: 1,
   });
 
-  // Two lists: what the machines delivered, and what people changed by hand.
-  const [tab, setTab] = useState<'machine' | 'manual'>('machine');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -69,53 +66,19 @@ export const SyncHistory: React.FC<SyncHistoryPageProps> = ({
 
   const dataVersion = useDataVersion();
   useEffect(() => {
-    if (tab === 'machine') fetchLogs(1, pagination.limit);
-  }, [activeSourceId, statusFilter, dataVersion, tab]);
+    fetchLogs(1, pagination.limit);
+  }, [activeSourceId, statusFilter, dataVersion]);
 
   return (
     <div className="space-y-5 animate-in fade-in duration-300">
-      {/* Header & Location Switcher */}
-      <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h1 className="text-xl md:text-2xl font-heading font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-              <History className="w-6 h-6 text-amber-500" />
-              <span>Attendance Updates</span>
-            </h1>
-            <p className="text-xs text-slate-500 font-sans mt-0.5">
-              Attendance collected from the machines, and the changes people made to a day by hand
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onOpenSync(activeSourceId !== 'all' ? activeSourceId : undefined)}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-brand-500 to-brand-base hover:opacity-95 text-white text-xs font-heading font-bold rounded-xl shadow-md shadow-brand-500/20 transition-all active:scale-95 self-start sm:self-auto"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Update attendance now</span>
-          </button>
-        </div>
+      {/* Location switcher (the page title and tabs live in the Activity Log page that contains this list) */}
+      <LocationTabs
+        sources={sources}
+        activeSourceId={activeSourceId}
+        onSelectSource={onSelectSource}
+        showAllOption={true}
+      />
 
-        <div className="flex gap-1 rounded-2xl bg-slate-100 p-1 text-xs font-semibold w-fit" role="tablist">
-          {([['machine', 'Machine updates'], ['manual', 'Manual changes']] as const).map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-              className={`rounded-xl px-4 py-2 transition ${tab === id ? 'bg-white text-brand-600 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>{label}</button>
-          ))}
-        </div>
-
-        {tab === 'machine' && (
-          <LocationTabs
-            sources={sources}
-            activeSourceId={activeSourceId}
-            onSelectSource={onSelectSource}
-            showAllOption={true}
-          />
-        )}
-      </div>
-
-      {tab === 'manual' && <ManualChanges />}
-
-      {tab === 'machine' && (<>
       {/* Filter Toolbar */}
       <div className="flex items-center justify-between bg-white border border-slate-200/80 rounded-2xl p-4 shadow-card">
         <div className="flex items-center gap-2">
@@ -133,15 +96,25 @@ export const SyncHistory: React.FC<SyncHistoryPageProps> = ({
           </select>
         </div>
 
-        <button
-          type="button"
-          onClick={() => { refreshApiData(); fetchLogs(pagination.page, pagination.limit); }}
-          disabled={isLoading}
-          className="p-2 bg-slate-50 border border-slate-200 hover:bg-slate-100 rounded-xl text-slate-600 hover:text-slate-900 transition-all shadow-xs"
-          title="Refresh the list"
-        >
-          <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-brand-500' : ''}`} />
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onOpenSync(activeSourceId !== 'all' ? activeSourceId : undefined)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-brand-500 to-brand-base hover:opacity-95 text-white text-xs font-heading font-bold rounded-xl shadow-md shadow-brand-500/20 transition-all active:scale-95"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Update attendance now</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => { refreshApiData(); fetchLogs(pagination.page, pagination.limit); }}
+            disabled={isLoading}
+            className="p-2 bg-slate-50 border border-slate-200 hover:bg-slate-100 rounded-xl text-slate-600 hover:text-slate-900 transition-all shadow-xs"
+            title="Refresh the list"
+          >
+            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-brand-500' : ''}`} />
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -269,7 +242,6 @@ export const SyncHistory: React.FC<SyncHistoryPageProps> = ({
           </>
         )}
       </div>
-      </>)}
 
       {/* Detail Modal */}
       {selectedLog && (
