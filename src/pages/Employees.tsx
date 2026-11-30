@@ -287,7 +287,7 @@ export const Employees: React.FC<EmployeesPageProps> = ({
         {otError && <span className="ml-2 font-semibold text-rose-600">{otError}</span>}
       </p>
 
-      <div className="rounded-2xl bg-white border border-slate-200/80 shadow-card overflow-hidden">
+      <div className="rounded-2xl bg-white border border-slate-200/80 shadow-card overflow-clip">
         {isLoading ? (
           <TableSkeleton rows={8} cols={8} />
         ) : filtered.length === 0 ? (
@@ -300,9 +300,9 @@ export const Employees: React.FC<EmployeesPageProps> = ({
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto md:overflow-x-clip">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider font-bold border-b border-slate-200 text-[10px]">
+              <thead className="bg-slate-50 md:sticky md:top-16 md:z-10 md:shadow-[0_1px_0_0_#e2e8f0] text-slate-500 uppercase tracking-wider font-bold border-b border-slate-200 text-[10px]">
                 <tr>
                   <th className="py-3.5 px-2.5 md:px-4 whitespace-nowrap">ID</th>
                   <th className="py-3.5 px-2.5 md:px-4">Name</th>

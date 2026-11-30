@@ -180,10 +180,10 @@ export const PfDeductions: React.FC<PfDeductionsProps> = ({ activeSourceId, sour
       ) : rows.length === 0 ? (
         <EmptyState icon="search" title="No payroll data for this month" description="Employees need salary configured and attendance data synced to appear here." />
       ) : (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden">
-          <div className="overflow-x-auto">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-clip">
+          <div className="overflow-x-auto md:overflow-x-clip">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-100 border-b border-slate-200">
+              <thead className="bg-slate-100 md:sticky md:top-16 md:z-10 md:shadow-[0_1px_0_0_#e2e8f0] border-b border-slate-200">
                 <tr className="text-[10px] text-slate-500 uppercase tracking-wider font-extrabold">
                   <th className="py-3.5 px-4">Emp ID</th>
                   <th className="py-3.5 px-4">Name</th>
