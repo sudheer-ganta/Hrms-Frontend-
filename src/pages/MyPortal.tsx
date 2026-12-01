@@ -326,7 +326,7 @@ export const MyPortal: React.FC = () => {
       </div>
 
       <div className="flex flex-wrap items-center gap-2 bg-slate-100 p-1 rounded-2xl text-xs font-semibold">
-        {([['attendance', CalendarCheck2, `My Attendance (${recorded.length})`], ['requests', Send, `Requests (${requests.length})`], ['salary', DollarSign, 'Salary Breakup (Annexure K)']] as const).map(([key, Icon, label]) => (
+        {([['attendance', CalendarCheck2, `My Attendance (${recorded.length})`], ['requests', Send, `Requests (${requests.length})`], ['salary', DollarSign, 'Salary Breakup (Annexure K)']] as const).filter(([key]) => !(isEmployee && key === 'salary')).map(([key, Icon, label]) => (
           <button key={key} type="button" onClick={() => setActiveTab(key)} className={`flex-1 py-2.5 rounded-xl transition flex items-center justify-center gap-2 ${activeTab === key ? 'bg-white text-[#1184b0] shadow-xs font-bold' : 'text-slate-600 hover:text-slate-900'}`}>
             <Icon className="w-4 h-4" /><span>{label}</span>
           </button>
@@ -427,7 +427,7 @@ export const MyPortal: React.FC = () => {
         </div>
       )}
 
-      {activeTab === 'salary' && (
+      {activeTab === 'salary' && !isEmployee && (
         <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-card space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
             <div>
