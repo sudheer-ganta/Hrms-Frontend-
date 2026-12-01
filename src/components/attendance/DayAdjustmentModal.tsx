@@ -29,7 +29,7 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
   day,
   onSaved,
 }) => {
-  const { isEmployee } = useAuth();
+  const { isEmployee, isSuperAdmin } = useAuth();
   const [activeAction, setActiveAction] = useState<'WFH' | 'LEAVE' | 'MISSED_PUNCH' | 'ON_DUTY'>('WFH');
   const [reason, setReason] = useState('Approved Work From Home');
   const [leaveType, setLeaveType] = useState<LeaveType>('CASUAL_LEAVE');
@@ -218,8 +218,15 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
               </span>
             </div>
 
+            {isSuperAdmin && (day.firstIn || day.lastOut) && (
+              <p className="text-[10px] text-rose-700/80 -mb-1">Super admin: click Check-In or Check-Out to revoke it.</p>
+            )}
             <div className="grid grid-cols-3 gap-2">
-              <div className="bg-white p-2.5 rounded-xl border border-slate-200/70 text-center">
+              <div
+                role={isSuperAdmin && day.firstIn ? 'button' : undefined}
+                title={isSuperAdmin && day.firstIn ? 'Click to revoke the check-in and check-out' : undefined}
+                onClick={isSuperAdmin && day.firstIn && !loading ? () => handleDeletePunches('ALL') : undefined}
+                className={`bg-white p-2.5 rounded-xl border text-center ${isSuperAdmin && day.firstIn ? 'border-rose-200 cursor-pointer hover:bg-rose-50' : 'border-slate-200/70'}`}>
                 <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider block flex items-center justify-center gap-1">
                   <LogIn className="w-3 h-3 text-emerald-600" /> Check-In
                 </span>
@@ -227,7 +234,11 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
                   {day.firstIn || '--:--'}
                 </span>
               </div>
-              <div className="bg-white p-2.5 rounded-xl border border-slate-200/70 text-center">
+              <div
+                role={isSuperAdmin && day.lastOut ? 'button' : undefined}
+                title={isSuperAdmin && day.lastOut ? 'Click to revoke the check-out' : undefined}
+                onClick={isSuperAdmin && day.lastOut && !loading ? () => handleDeletePunches('OUT') : undefined}
+                className={`bg-white p-2.5 rounded-xl border text-center ${isSuperAdmin && day.lastOut ? 'border-rose-200 cursor-pointer hover:bg-rose-50' : 'border-slate-200/70'}`}>
                 <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider block flex items-center justify-center gap-1">
                   <LogOut className="w-3 h-3 text-cyan-600" /> Check-Out
                 </span>
