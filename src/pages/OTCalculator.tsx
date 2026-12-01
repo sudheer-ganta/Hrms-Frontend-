@@ -713,15 +713,6 @@ export const OTCalculator: React.FC<OTCalculatorProps> = ({
                   <th className="py-3.5 px-4 sticky left-0 bg-slate-100 z-30 min-w-[90px] shadow-[1px_0_0_0_#e2e8f0]">Emp ID</th>
                   <th className="py-3.5 px-4 sticky left-[90px] bg-slate-100 z-30 min-w-[160px] shadow-[2px_0_4px_-1px_rgba(0,0,0,0.08)]">Name</th>
                   <th className="py-3.5 px-4 text-right min-w-[105px]">Base CTC</th>
-                  <th className="py-3.5 px-4 text-right min-w-[105px]">
-                    <span className="text-rose-500 font-bold">Deductions</span>
-                  </th>
-                  <th className="py-3.5 px-4 text-right min-w-[120px]">
-                    <span className="flex items-center justify-end gap-1">
-                      <Sigma className="w-3 h-3 text-emerald-500" />
-                      Base Net Pay
-                    </span>
-                  </th>
                   <th className="py-3.5 px-4 text-right min-w-[100px]">Per Day</th>
                   <th className="py-3.5 px-4 text-right min-w-[95px]">Per Hour</th>
                   <th className="py-3.5 px-4 text-right min-w-[110px]">
@@ -737,18 +728,27 @@ export const OTCalculator: React.FC<OTCalculatorProps> = ({
                     <span className="text-violet-600 font-bold">OT Hrs</span>
                   </th>
                   <th className="py-3.5 px-4 text-right min-w-[110px]">
+                    <span className="text-amber-600 font-bold">OT Pay</span>
+                  </th>
+                  <th className="py-3.5 px-4 text-right min-w-[110px]">
                     <span className="text-violet-600 font-bold" title="Top: days paid 2x. Bottom (1x): days worked right after an absence, paid as a normal day.">Weekly-off Days</span>
                   </th>
+                  <th className="py-3.5 px-4 text-right min-w-[110px]">Weekly-off Amount</th>
                   <th className="py-3.5 px-4 text-right min-w-[110px]">
                     <span className="text-violet-600 font-bold">Holiday Days</span>
                   </th>
-                  <th className="py-3.5 px-4 text-right min-w-[110px]">Weekly-off Amount</th>
                   <th className="py-3.5 px-4 text-right min-w-[110px]">Holiday Amount</th>
+                  <th className="py-3.5 px-4 text-right min-w-[105px]">
+                    <span className="text-rose-500 font-bold">Deductions</span>
+                  </th>
+                  <th className="py-3.5 px-4 text-right min-w-[120px]">
+                    <span className="flex items-center justify-end gap-1">
+                      <Sigma className="w-3 h-3 text-emerald-500" />
+                      Base Net Pay
+                    </span>
+                  </th>
                   <th className="py-3.5 px-4 text-right min-w-[125px]">
                     <span className="text-slate-600 font-bold">Pay without OT</span>
-                  </th>
-                  <th className="py-3.5 px-4 text-right min-w-[110px]">
-                    <span className="text-amber-600 font-bold">OT Pay</span>
                   </th>
                   <th className="py-3.5 px-4 text-right min-w-[125px]">
                     <span className="flex items-center justify-end gap-1">
@@ -783,16 +783,6 @@ export const OTCalculator: React.FC<OTCalculatorProps> = ({
                       {/* Base CTC */}
                       <td className="py-3 px-4 text-right font-mono text-xs text-slate-800">
                         ₹{r.baseSalary.toLocaleString('en-IN')}
-                      </td>
-                      {/* Deductions (LOP + PF + PT) */}
-                      <td className="py-3 px-4 text-right font-mono text-xs text-rose-600" title={`LOP: -₹${r.lopDeduction} (${r.lopDays}d) | PF: -₹${r.pfDeduction} | PT: -₹${r.ptDeduction}`}>
-                        {r.totalDeductions > 0 ? `-₹${r.totalDeductions.toLocaleString('en-IN')}` : '₹0'}
-                      </td>
-                      {/* Base Net Pay (Take-Home before OT) */}
-                      <td className="py-3 px-4 text-right">
-                        <span className="font-mono font-bold text-emerald-600 text-xs bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/60" title={`Payable Days: ${r.payableDays}d`}>
-                          ₹{r.baseNetPay.toLocaleString('en-IN')}
-                        </span>
                       </td>
                       {/* Per Day Rate */}
                       <td className="py-3 px-4 text-right font-mono text-xs text-slate-700 font-semibold" title={`(Basic + DA) ₹${r.otWageBase} / 26 = ₹${r.standardDailyWage}/day`}>
@@ -858,6 +848,14 @@ export const OTCalculator: React.FC<OTCalculatorProps> = ({
                           <span className="text-[11px] font-bold text-violet-500">h</span>
                         </div>
                       </td>
+                      {/* OT Pay: what the overtime hours are worth (weekly-off and holiday pay have their own columns) */}
+                      <td className="py-3 px-4 text-right">
+                        {r.otAmount > 0 ? (
+                          <span className="font-mono font-bold text-amber-600 text-xs">+₹{r.otAmount.toLocaleString('en-IN')}</span>
+                        ) : (
+                          <span className="text-slate-400 text-xs font-mono">₹0</span>
+                        )}
+                      </td>
                       {/* Weekly-off days: EDITABLE override of what attendance recognized under Settings */}
                       <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-1">
@@ -901,6 +899,15 @@ export const OTCalculator: React.FC<OTCalculatorProps> = ({
                           <span className="text-[11px] font-bold text-violet-500">1x</span>
                         </div>
                       </td>
+                      <td className="py-3 px-4 text-right">
+                        {r.weeklyOffAmount > 0 ? (
+                          <span className="font-mono font-bold text-amber-600 text-xs">
+                            +₹{r.weeklyOffAmount.toLocaleString('en-IN')}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400 text-xs font-mono">₹0</span>
+                        )}
+                      </td>
                       {/* Paid-holiday days: EDITABLE override of what attendance recognized under Settings */}
                       <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-1">
@@ -924,15 +931,6 @@ export const OTCalculator: React.FC<OTCalculatorProps> = ({
                         </div>
                       </td>
                       <td className="py-3 px-4 text-right">
-                        {r.weeklyOffAmount > 0 ? (
-                          <span className="font-mono font-bold text-amber-600 text-xs">
-                            +₹{r.weeklyOffAmount.toLocaleString('en-IN')}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 text-xs font-mono">₹0</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-right">
                         {r.holidayAmount > 0 ? (
                           <span className="font-mono font-bold text-amber-600 text-xs">
                             +₹{r.holidayAmount.toLocaleString('en-IN')}
@@ -941,19 +939,21 @@ export const OTCalculator: React.FC<OTCalculatorProps> = ({
                           <span className="text-slate-400 text-xs font-mono">₹0</span>
                         )}
                       </td>
+                      {/* Deductions (LOP + PF + PT) */}
+                      <td className="py-3 px-4 text-right font-mono text-xs text-rose-600" title={`LOP: -₹${r.lopDeduction} (${r.lopDays}d) | PF: -₹${r.pfDeduction} | PT: -₹${r.ptDeduction}`}>
+                        {r.totalDeductions > 0 ? `-₹${r.totalDeductions.toLocaleString('en-IN')}` : '₹0'}
+                      </td>
+                      {/* Base Net Pay (Take-Home before OT) */}
+                      <td className="py-3 px-4 text-right">
+                        <span className="font-mono font-bold text-emerald-600 text-xs bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/60" title={`Payable Days: ${r.payableDays}d`}>
+                          ₹{r.baseNetPay.toLocaleString('en-IN')}
+                        </span>
+                      </td>
                       {/* Pay without OT: the final pay minus the overtime pay, so that this + OT Pay = Final Net Pay */}
                       <td className="py-3 px-4 text-right">
                         <span className="font-mono font-bold text-slate-700 text-xs">
                           ₹{round2(final_ - r.otAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                         </span>
-                      </td>
-                      {/* OT Pay: what the overtime hours are worth (weekly-off and holiday pay have their own columns) */}
-                      <td className="py-3 px-4 text-right">
-                        {r.otAmount > 0 ? (
-                          <span className="font-mono font-bold text-amber-600 text-xs">+₹{r.otAmount.toLocaleString('en-IN')}</span>
-                        ) : (
-                          <span className="text-slate-400 text-xs font-mono">₹0</span>
-                        )}
                       </td>
                       {/* Final Net Pay — Formula */}
                       <td className="py-3 px-4 text-right">
@@ -990,12 +990,6 @@ export const OTCalculator: React.FC<OTCalculatorProps> = ({
                     {otRows.length} employees
                   </td>
                   <td className="py-4 px-4 text-right"></td>
-                  <td className="py-4 px-4 text-right">
-                    <span className="font-mono text-rose-600">-₹{totals.totalDeductions.toLocaleString('en-IN')}</span>
-                  </td>
-                  <td className="py-4 px-4 text-right">
-                    <span className="font-mono text-emerald-700">₹{totals.totalBaseNet.toLocaleString('en-IN')}</span>
-                  </td>
                   <td className="py-4 px-4 text-right"></td>
                   <td className="py-4 px-4 text-right"></td>
                   <td className="py-4 px-4 text-right">
@@ -1005,19 +999,25 @@ export const OTCalculator: React.FC<OTCalculatorProps> = ({
                   <td className="py-4 px-4 text-right">
                     <span className="font-mono text-violet-700">{Math.round(totals.totalOtHrs * 10) / 10}h</span>
                   </td>
-                  <td className="py-4 px-4 text-right"></td>
+                  <td className="py-4 px-4 text-right">
+                    <span className="font-mono text-amber-700">+₹{totals.totalOtAmt.toLocaleString('en-IN')}</span>
+                  </td>
                   <td className="py-4 px-4 text-right"></td>
                   <td className="py-4 px-4 text-right">
                     <span className="font-mono text-amber-700">+₹{totals.totalWeeklyOffAmt.toLocaleString('en-IN')}</span>
                   </td>
+                  <td className="py-4 px-4 text-right"></td>
                   <td className="py-4 px-4 text-right">
                     <span className="font-mono text-amber-700">+₹{totals.totalHolidayAmt.toLocaleString('en-IN')}</span>
                   </td>
                   <td className="py-4 px-4 text-right">
-                    <span className="font-mono text-slate-700">₹{round2(totals.totalFinal - totals.totalOtAmt).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                    <span className="font-mono text-rose-600">-₹{totals.totalDeductions.toLocaleString('en-IN')}</span>
                   </td>
                   <td className="py-4 px-4 text-right">
-                    <span className="font-mono text-amber-700">+₹{totals.totalOtAmt.toLocaleString('en-IN')}</span>
+                    <span className="font-mono text-emerald-700">₹{totals.totalBaseNet.toLocaleString('en-IN')}</span>
+                  </td>
+                  <td className="py-4 px-4 text-right">
+                    <span className="font-mono text-slate-700">₹{round2(totals.totalFinal - totals.totalOtAmt).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
                   </td>
                   <td className="py-4 px-4 text-right">
                     <span className="font-mono font-black text-[#1184b0] text-sm bg-sky-100 px-3 py-1.5 rounded-xl border border-sky-300 shadow-xs">
