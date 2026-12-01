@@ -13,6 +13,7 @@ import type { AttendanceDay, AttendanceRegularizationRequest, EmployeePayrollSum
 import { EmployeePunchCard } from '../components/attendance/EmployeePunchCard';
 import { AttendanceCalendar } from '../components/attendance/AttendanceCalendar';
 import { DayAdjustmentModal } from '../components/attendance/DayAdjustmentModal';
+import { AttendanceCheckBanner } from '../components/common/AttendanceCheckBanner';
 import { PayslipModal } from '../components/payroll/PayslipModal';
 
 /**
@@ -63,6 +64,7 @@ export const EmployeeDashboard: React.FC = () => {
   return (
     <div className="space-y-6 font-sans">
       {error && <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs font-semibold">{error}</div>}
+      <AttendanceCheckBanner />
 
       <div className="bg-gradient-to-r from-[#011638] via-[#093554] to-[#1184b0] rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-[#011638]/20 relative overflow-hidden">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">

@@ -1,3 +1,4 @@
+import { AttendanceCheckBanner } from '../components/common/AttendanceCheckBanner';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Calendar as CalendarIcon, Clock, Download, FileText, Plus, Search, Send, Building2, DollarSign, CheckCircle2, CalendarCheck2, AlertCircle, X, ChevronLeft, ChevronRight,
@@ -250,6 +251,7 @@ export const MyPortal: React.FC = () => {
       )}
       {loadError && !isLoading && <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs font-semibold">{loadError}</div>}
 
+      {isEmployee && <AttendanceCheckBanner />}
       {isEmployee ? (
         <EmployeePunchCard empCode={selectedEmpCode} empName={profile?.name} onPunchSuccess={() => void load(selectedEmpCode)} />
       ) : (
