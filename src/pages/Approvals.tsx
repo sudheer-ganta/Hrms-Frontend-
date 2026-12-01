@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { api, refreshApiData } from '../services/api';
 import { useDataVersion, useLastUpdatedTime } from '../services/dataSync';
-import { AttendanceRegularizationRequest, EmployeeProfile } from '../types';
+import { AttendanceRegularizationRequest, EmployeeProfile, PunchRequest } from '../types';
 import { errorMessage } from '../lib/apiError';
 import { formatBusinessDate } from '../lib/businessDate';
 
@@ -28,6 +28,7 @@ export const Approvals: React.FC = () => {
   const lastUpdated = useLastUpdatedTime();
   const [requests, setRequests] = useState<AttendanceRegularizationRequest[]>([]);
   const [employees, setEmployees] = useState<EmployeeProfile[]>([]);
+  const [punchRequests, setPunchRequests] = useState<PunchRequest[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -47,12 +48,14 @@ export const Approvals: React.FC = () => {
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const [reqs, emps] = await Promise.all([
+      const [reqs, emps, punches] = await Promise.all([
         api.getRequests(),
         api.getAllEmployees().catch(() => [] as EmployeeProfile[]),
+        api.getPunchRequests({ status: 'PENDING' }).catch(() => [] as PunchRequest[]),
       ]);
       setRequests(reqs);
       setEmployees(emps);
+      setPunchRequests(punches);
     } catch (err) {
       console.error('Failed to load approvals data:', err);
     } finally {
@@ -85,7 +88,15 @@ export const Approvals: React.FC = () => {
   const handleApprove = (req: AttendanceRegularizationRequest) =>
     run(() => api.approveRequest(req.id), `Request for ${req.empName} (${req.empCode}) approved and applied to attendance.`);
 
-  const handleRetryApply = (req: AttendanceRegularizationRequest) =>
+  const punchLabel = (p: PunchRequest) => (p.punchType === 'IN' ? 'check-in' : 'check-out');
+  const handleApprovePunch = (p: PunchRequest) =>
+    run(() => api.approvePunchRequest(p.id), `${p.empName}'s ${punchLabel(p)} at ${p.requestedTime} was approved.`);
+  const handleRejectPunch = (p: PunchRequest) => {
+    if (!window.confirm(`Reject ${p.empName}'s ${punchLabel(p)} at ${p.requestedTime}? Nothing will be added to their attendance.`)) return;
+    void run(() => api.rejectPunchRequest(p.id), `${p.empName}'s ${punchLabel(p)} was rejected.`);
+  };
+
+  const handleRetryApply =(req: AttendanceRegularizationRequest) =>
     run(() => api.retryApplyRequest(req.id), `Request for ${req.empName} applied to attendance.`);
 
   const handleRejectSubmit = async (e: React.FormEvent) => {
@@ -187,6 +198,45 @@ export const Approvals: React.FC = () => {
           <span>{actionError}</span>
         </div>
       )}
+
+      {/* Check-in / check-out requests from employees */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-2">
+          <Clock className="w-4 h-4 text-[#1184b0]" />
+          <h2 className="text-sm font-heading font-bold text-slate-900">Check-in / check-out requests</h2>
+          {punchRequests.length > 0 && (
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">{punchRequests.length} waiting</span>
+          )}
+        </div>
+        {punchRequests.length === 0 ? (
+          <p className="px-5 py-6 text-xs text-slate-400">No check-in or check-out is waiting for approval.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {punchRequests.map((p) => (
+              <li key={p.id} className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                  <span className="font-heading font-bold text-slate-900 text-sm">{p.empName}</span>
+                  <span className="text-[10px] font-mono font-bold text-brand-600 px-2 py-0.5 rounded-md bg-sky-50 border border-sky-100">ID: {p.empCode}</span>
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${p.punchType === 'IN' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-sky-50 text-sky-700 border-sky-200'}`}>
+                    {p.punchType === 'IN' ? 'Check-in' : 'Check-out'}
+                  </span>
+                  <span className="font-mono font-bold text-slate-800">{p.requestedTime}</span>
+                  <span className="text-slate-500">{formatBusinessDate(p.businessDate)}</span>
+                  {p.geofenceResult === 'INSIDE' && <span className="text-[10px] text-emerald-700 font-semibold">At the office</span>}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button type="button" disabled={isProcessing} onClick={() => handleApprovePunch(p)} className="py-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 active:scale-95 disabled:opacity-50">
+                    <Check className="w-3.5 h-3.5" /><span>Approve</span>
+                  </button>
+                  <button type="button" disabled={isProcessing} onClick={() => handleRejectPunch(p)} className="py-2 px-3.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5 active:scale-95 disabled:opacity-50">
+                    <X className="w-3.5 h-3.5" /><span>Reject</span>
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

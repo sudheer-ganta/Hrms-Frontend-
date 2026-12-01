@@ -151,8 +151,12 @@ export const EmployeePunchCard: React.FC<EmployeePunchCardProps> = ({
     requestLocation();
   }, [empCode]);
 
+  // The employee is always asked "are you sure?" first; the punch then goes to an administrator for approval.
+  const [confirmType, setConfirmType] = useState<'IN' | 'OUT' | null>(null);
+
   // Execute Punch
   const handlePunch = async (punchType: 'IN' | 'OUT') => {
+    setConfirmType(null);
     try {
       setSubmitting(true);
       setNotification(null);
@@ -178,8 +182,9 @@ export const EmployeePunchCard: React.FC<EmployeePunchCardProps> = ({
   const isCheckedIn = !!punchStatus?.checkedIn;
   const isCheckedOut = !!punchStatus?.checkedOut;
   // The server decides what the next punch is; the UI only reflects it.
-  const canIn = punchStatus?.nextAction === 'IN';
-  const canOut = punchStatus?.nextAction === 'OUT';
+  const pending = punchStatus?.pendingPunch ?? null;
+  const canIn = punchStatus?.nextAction === 'IN' && !pending;
+  const canOut = punchStatus?.nextAction === 'OUT' && !pending;
 
   return (
     <div className="bg-gradient-to-br from-white via-slate-50/70 to-sky-50/40 rounded-2xl border border-slate-200/80 shadow-md p-5 sm:p-6 transition-all relative overflow-hidden">
@@ -265,6 +270,15 @@ export const EmployeePunchCard: React.FC<EmployeePunchCardProps> = ({
         </div>
       )}
 
+      {pending && (
+        <div className="mb-4 p-3 rounded-xl text-xs flex items-center gap-2.5 bg-amber-50 text-amber-800 border border-amber-200">
+          <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+          <span className="font-medium">
+            Your {pending.punchType === 'IN' ? 'check-in' : 'check-out'} at {pending.requestedTime} is waiting for the administrator to approve. It will show here once approved.
+          </span>
+        </div>
+      )}
+
       {/* Punch Action Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
         {/* Check-In Card */}
@@ -285,7 +299,7 @@ export const EmployeePunchCard: React.FC<EmployeePunchCardProps> = ({
 
           <button
             type="button"
-            onClick={() => handlePunch('IN')}
+            onClick={() => setConfirmType('IN')}
             disabled={submitting || !canIn}
             className={`w-full py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-sm ${
               isCheckedIn
@@ -294,7 +308,7 @@ export const EmployeePunchCard: React.FC<EmployeePunchCardProps> = ({
             }`}
           >
             <LogIn className="w-4 h-4" />
-            {submitting ? 'Recording...' : isCheckedIn ? 'Checked in' : 'Check In (Punch IN)'}
+            {submitting ? 'Sending...' : pending?.punchType === 'IN' ? 'Waiting for approval' : isCheckedIn ? 'Checked in' : 'Check In (Punch IN)'}
           </button>
         </div>
 
@@ -316,7 +330,7 @@ export const EmployeePunchCard: React.FC<EmployeePunchCardProps> = ({
 
           <button
             type="button"
-            onClick={() => handlePunch('OUT')}
+            onClick={() => setConfirmType('OUT')}
             disabled={submitting || !canOut}
             className={`w-full py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-sm ${
               isCheckedOut
@@ -327,7 +341,7 @@ export const EmployeePunchCard: React.FC<EmployeePunchCardProps> = ({
             }`}
           >
             <LogOut className="w-4 h-4" />
-            {submitting ? 'Recording...' : isCheckedOut ? 'Update Check-Out' : 'Check Out (Punch OUT)'}
+            {submitting ? 'Sending...' : pending?.punchType === 'OUT' ? 'Waiting for approval' : isCheckedOut ? 'Update Check-Out' : 'Check Out (Punch OUT)'}
           </button>
         </div>
 
@@ -349,6 +363,26 @@ export const EmployeePunchCard: React.FC<EmployeePunchCardProps> = ({
           </div>
         </div>
       </div>
+
+      {confirmType && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4" role="dialog" aria-modal="true">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <h3 className="font-heading font-bold text-slate-900 text-base">
+              Are you sure you want to {confirmType === 'IN' ? 'check in' : 'check out'}?
+            </h3>
+            <p className="text-xs text-slate-600">
+              Your {confirmType === 'IN' ? 'check-in' : 'check-out'} at <strong>{istTimeStr}</strong> will be sent to the administrator.
+              It counts in your attendance only after they approve it.
+            </p>
+            <div className="flex items-center justify-end gap-2">
+              <button type="button" onClick={() => setConfirmType(null)} className="py-2 px-4 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50">No, cancel</button>
+              <button type="button" autoFocus onClick={() => void handlePunch(confirmType)} className="py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+                Yes, {confirmType === 'IN' ? 'check in' : 'check out'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

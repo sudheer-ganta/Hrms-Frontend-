@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Calendar, Clock, Home, Building, Palmtree, CheckCircle2, RotateCcw, AlertTriangle, LogIn, LogOut, Check } from 'lucide-react';
+import { X, Calendar, Clock, Home, Building, Palmtree, CheckCircle2, RotateCcw, AlertTriangle, LogIn, LogOut, Check, Trash2 } from 'lucide-react';
 import { AttendanceDay, LeaveType } from '../../types';
 import { api } from '../../services/api';
 import { notifyDataChanged } from '../../services/dataSync';
@@ -111,6 +111,25 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
       }, 900);
     } catch (err) {
       setError(errorMessage(err, 'Failed to apply attendance adjustment'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeletePunches = async (scope: 'OUT' | 'ALL') => {
+    const what = scope === 'OUT' ? 'the check-out' : 'the check-in and the check-out';
+    if (!window.confirm(`Are you sure you want to delete ${what} of ${day.employeeName} on ${formatBusinessDate(day.businessDate)}?`)) return;
+    setLoading(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      await api.resetPunches({ employeeCode: day.employeeCode, businessDate: day.businessDate, scope, reason: 'Reset by administrator' });
+      setSuccess(`Deleted ${what}. The employee can punch again.`);
+      notifyDataChanged();
+      onSaved?.();
+      setTimeout(() => onClose(), 900);
+    } catch (err) {
+      setError(errorMessage(err, 'Could not delete the punches'));
     } finally {
       setLoading(false);
     }
@@ -388,7 +407,30 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
                 </div>
               </div>
             </div>
-          ) : (
+          ) : null}
+
+          {/* Admin: delete web check-in / check-out so the employee can punch again */}
+          {!isEmployee && (day.firstIn || day.lastOut) && (
+            <div className="p-4 rounded-2xl bg-rose-50/60 border border-rose-200/80 space-y-2.5">
+              <div className="flex items-center gap-2 text-rose-800 font-bold text-xs">
+                <Trash2 className="w-4 h-4 text-rose-600" />
+                <span>Delete punches (reset this day)</span>
+              </div>
+              <p className="text-[11px] text-slate-600">
+                Removes the check-in / check-out the employee made on the website. Machine (biometric) punches are not deleted.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" disabled={loading || !day.lastOut} onClick={() => handleDeletePunches('OUT')} className="px-3 py-1.5 bg-white hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold rounded-xl disabled:opacity-40">
+                  Delete check-out only
+                </button>
+                <button type="button" disabled={loading} onClick={() => handleDeletePunches('ALL')} className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold rounded-xl disabled:opacity-50">
+                  Delete check-in and check-out
+                </button>
+              </div>
+            </div>
+          )}
+
+          {isEmployee && (
             <div className="p-4 rounded-2xl bg-sky-50 border border-sky-200/80 space-y-2">
               <span className="text-xs font-bold text-sky-900 block">Need to regularize this day?</span>
               <p className="text-[11px] text-sky-700">

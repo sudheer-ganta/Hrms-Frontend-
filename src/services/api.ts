@@ -7,7 +7,7 @@ import type {
   AttendanceCalendar, AttendanceDay, AttendanceDaysResponse, AttendanceRegularizationRequest, AttendanceSource, AttendanceStatus,
   AttendanceAdjustmentRow, AuditMeta, AuditPage, AuditSessionPage, CompanyHoliday, CreateRequestInput, DashboardEmployeeList, DashboardListCategory, DashboardStats, EmployeePayrollSummary, EmployeeProfile, EmployeeProfileInput,
   AttendanceCoverage, HRMSPolicySettings, HealthStatus, RulesDocument, LeaveBalance, LeaveType, OtAdjustments, Pagination, PayrollRunStatus, PolicyUpdate, PunchResult,
-  PunchStatus, RawPunchResponse, SalaryBreakdown, SchedulerStatus, SendPayslipResponse, Site, SyncAllResult, SyncLogsResponse,
+  PunchRequest, PunchStatus, RawPunchResponse, SalaryBreakdown, SchedulerStatus, SendPayslipResponse, Site, SyncAllResult, SyncLogsResponse,
   SyncResult, TimesheetEmployee,
 } from '../types';
 import type { AuthResponse, CreateUserInput, LoginCodeChallenge, User } from '../types/auth.types';
@@ -187,6 +187,10 @@ export const api = {
     getRaw<RawPunchResponse>('/attendance/raw-swipes', params),
   getTodayPunchStatus: (empCode?: string) => get<PunchStatus>('/attendance/punch/today', empCode ? { empCode } : undefined),
   recordPunch: (payload: { empCode?: string; punchType?: 'IN' | 'OUT' | 'AUTO'; latitude?: number; longitude?: number; accuracy?: number; address?: string; override?: boolean }) => post<PunchResult>('/attendance/punch', payload),
+  getPunchRequests: (params?: { status?: 'PENDING' | 'APPROVED' | 'REJECTED'; employeeCode?: string }) => get<PunchRequest[]>('/attendance/punch-requests', params),
+  approvePunchRequest: (id: string, comment?: string) => post<PunchRequest>(`/attendance/punch-requests/${id}/approve`, { comment }),
+  rejectPunchRequest: (id: string, comment?: string) => post<PunchRequest>(`/attendance/punch-requests/${id}/reject`, { comment }),
+  resetPunches: (payload: { employeeCode: string; businessDate: string; scope: 'OUT' | 'ALL'; reason: string }) => post<{ deleted: number }>('/attendance/punches/reset', payload),
   recomputeAttendance: (payload: { fromDate: string; toDate: string; employeeCode?: string }) => post<{ recomputed: number; months: string[] }>('/attendance/recompute', payload),
   adjustAttendanceDay: (payload: { employeeCode: string; businessDate: string; kind: 'WORK_FROM_HOME' | 'MISSED_PUNCH' | 'LEAVE' | 'ON_DUTY'; reason: string; inTime?: string; outTime?: string; leaveType?: LeaveType; paid?: boolean; fraction?: number }) =>
     post<AttendanceDay>('/attendance/adjust', payload),

@@ -89,12 +89,12 @@ export const EmployeeDashboard: React.FC = () => {
 
       <EmployeePunchCard empCode={empCode} empName={profile?.name} onPunchSuccess={() => void load()} />
 
-      <div className={`grid grid-cols-2 ${profile && profile.otEligible !== false ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-3.5`}>
+      <div className={`grid grid-cols-2 ${profile && profile.otEligible !== false ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-3.5`}>
         {[
           ['Payable Days', payroll ? `${payroll.payableDays}d` : '—', payroll ? `of ${payroll.elapsedDays}d elapsed` : '', 'text-emerald-600'],
           ['Loss of Pay', payroll ? `${payroll.lopDays}d` : '—', payroll ? `${payroll.halfDays} half-day` : '', 'text-rose-600'],
           ['Overtime', payroll ? `${payroll.totalOtHours}h` : '—', payroll && payroll.otEarnings > 0 ? `+${inr(payroll.otEarnings)}` : '0 OT pay', 'text-violet-600'],
-          [payroll?.isProvisional === false ? 'Net Pay' : 'Net Pay So Far', payroll && payroll.monthlyCtc > 0 ? inr(payroll.netPayable) : '—', payroll?.isProvisional ? 'Provisional' : '', 'text-[#1184b0]'],
+          // The "Net Pay So Far" tile is hidden for employees for now.
         ].filter(([label]) => label !== 'Overtime' || (profile && profile.otEligible !== false)).map(([label, value, sub, color]) => (
           <div key={label} className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{label}</span>

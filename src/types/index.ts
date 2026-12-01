@@ -197,13 +197,23 @@ export interface PunchStatus {
   statusLabel: string;
   inProgress: boolean;
   geofence: { mode: 'ENFORCE' | 'OFF'; configured: boolean };
+  /** A check-in / check-out the employee sent that is still waiting for an administrator. */
+  pendingPunch: { id: string; punchType: 'IN' | 'OUT'; requestedAt: string; requestedTime: string } | null;
 }
 
 export interface PunchResult extends PunchStatus {
-  action: 'CHECKED_IN' | 'CHECKED_OUT';
-  siteId: string | null;
-  geofenceResult: 'INSIDE' | 'OVERRIDDEN' | 'NOT_ENFORCED';
+  action: 'CHECKED_IN' | 'CHECKED_OUT' | 'REQUESTED';
+  pending?: boolean;
+  siteId?: string | null;
+  geofenceResult?: 'INSIDE' | 'OVERRIDDEN' | 'NOT_ENFORCED';
   message: string;
+}
+
+export interface PunchRequest {
+  id: string; empCode: string; empName: string; punchType: 'IN' | 'OUT'; businessDate: string;
+  requestedAt: string; requestedTime: string; status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  geofenceResult: string; accuracy: number | null;
+  reviewedBy: string | null; reviewedAt: string | null; reviewComment: string | null;
 }
 
 // ------------------------------------------------------------------ sites & sources

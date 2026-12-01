@@ -312,6 +312,8 @@ export const MyPortal: React.FC = () => {
           <span className="text-[10px] text-violet-600 font-semibold block mt-0.5">{payroll && payroll.otEarnings > 0 ? `+${inr(payroll.otEarnings)} earned` : '0 OT pay'}</span>
         </div>
         )}
+        {/* Hidden for now when an employee is signed in; admins still see it. */}
+        {!isEmployee && (
         <div className="p-4 bg-gradient-to-br from-[#011638] to-[#1184b0] text-white rounded-2xl shadow-md flex flex-col justify-between col-span-2 sm:col-span-1">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-sky-200 block">{payroll?.isProvisional === false ? 'Net Pay' : 'Pay so far'}</span>
@@ -320,6 +322,7 @@ export const MyPortal: React.FC = () => {
           </div>
           <button type="button" onClick={() => setIsPayslipOpen(true)} className="mt-2 py-1.5 px-3 bg-white/15 hover:bg-white/25 text-white rounded-xl text-[11px] font-semibold flex items-center justify-center gap-1.5 transition"><Download className="w-3.5 h-3.5" /><span>View Payslip</span></button>
         </div>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 bg-slate-100 p-1 rounded-2xl text-xs font-semibold">
