@@ -20,7 +20,7 @@ import type {
 } from '../types';
 
 const LEAVE_LABELS: Record<LeaveType, string> = {
-  CASUAL_LEAVE: 'Casual Leave (CL)', SICK_LEAVE: 'Sick Leave (SL)', EARNED_LEAVE: 'Earned Leave (EL)', COMP_OFF: 'Comp Off', UNPAID_LEAVE: 'Unpaid Leave (LWP)',
+  CASUAL_LEAVE: 'Leave', SICK_LEAVE: 'Sick Leave (SL)', EARNED_LEAVE: 'Earned Leave (EL)', COMP_OFF: 'Comp Off', UNPAID_LEAVE: 'Unpaid Leave (LWP)',
 };
 const REQUEST_LABELS: Record<RequestType, string> = {
   LEAVE: 'Leave', MISSED_PUNCH: 'Forgot to punch', WORK_FROM_HOME: 'Work From Home', ON_DUTY: 'On Duty',
@@ -380,14 +380,17 @@ export const MyPortal: React.FC = () => {
 
       {activeTab === 'requests' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
-            {balance && (Object.entries(balance.balances) as [keyof LeaveBalance['balances'], LeaveBalance['balances'][keyof LeaveBalance['balances']]][]).map(([type, b]) => (
-              <div key={type} className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{LEAVE_LABELS[type]}</span>
-                <span className="text-2xl font-heading font-extrabold text-sky-600 mt-1 block">{b.available} <span className="text-xs text-slate-400 font-medium">of {b.quota}</span></span>
-                <span className="text-[10px] text-slate-500">{b.used} used{b.pending ? `, ${b.pending} pending` : ''} in {balance.year}</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {balance && (
+              <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Leaves remaining in {balance.year}</span>
+                <span className="text-2xl font-heading font-extrabold text-sky-600 mt-1 block">{balance.available} <span className="text-xs text-slate-400 font-medium">of {balance.entitled}</span></span>
+                <span className="text-[10px] text-slate-500">
+                  {balance.used} used{balance.pending ? `, ${balance.pending} pending` : ''}
+                  {balance.quota ? ` · ${balance.quota} new + ${balance.carriedOver} carried over` : ''}
+                </span>
               </div>
-            ))}
+            )}
             <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Quick Actions</span>
               <div className="flex items-center gap-2 mt-2">
@@ -550,7 +553,7 @@ export const MyPortal: React.FC = () => {
                 <div>
                   <label className="font-semibold text-slate-700 block mb-1">Leave type</label>
                   <select value={form.leaveType} onChange={(e) => setForm((f) => ({ ...f, leaveType: e.target.value as LeaveType }))} className={inputCls}>
-                    {(Object.keys(LEAVE_LABELS) as LeaveType[]).map((t) => (<option key={t} value={t}>{LEAVE_LABELS[t]}</option>))}
+                    {(['CASUAL_LEAVE', 'UNPAID_LEAVE'] as LeaveType[]).map((t) => (<option key={t} value={t}>{LEAVE_LABELS[t]}</option>))}
                   </select>
                 </div>
               )}

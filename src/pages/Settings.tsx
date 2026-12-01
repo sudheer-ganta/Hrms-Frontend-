@@ -524,7 +524,7 @@ export const Settings: React.FC<SettingsPageProps> = ({ sources }) => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 font-heading mb-1.5">
-                  Casual leave
+                  Leave days per year
                 </label>
                 <input
                   type="number"
@@ -542,53 +542,7 @@ export const Settings: React.FC<SettingsPageProps> = ({ sources }) => {
                   })}
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none"
                 />
-                <span className="text-[10px] text-slate-400 mt-1 block">Days per year for each person</span>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 font-heading mb-1.5">
-                  Sick leave
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="60"
-                  value={policy.leaves?.sickLeave ?? 12}
-                  onChange={(e) => setPolicy({
-                    ...policy,
-                    leaves: {
-                      casualLeave: policy.leaves?.casualLeave ?? 12,
-                      sickLeave: Number(e.target.value),
-                      earnedLeave: policy.leaves?.earnedLeave ?? 15,
-                      compOff: policy.leaves?.compOff ?? 2,
-                    }
-                  })}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none"
-                />
-                <span className="text-[10px] text-slate-400 mt-1 block">Days per year for illness</span>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 font-heading mb-1.5">
-                  Earned leave
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="60"
-                  value={policy.leaves?.earnedLeave ?? 15}
-                  onChange={(e) => setPolicy({
-                    ...policy,
-                    leaves: {
-                      casualLeave: policy.leaves?.casualLeave ?? 12,
-                      sickLeave: policy.leaves?.sickLeave ?? 12,
-                      earnedLeave: Number(e.target.value),
-                      compOff: policy.leaves?.compOff ?? 2,
-                    }
-                  })}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 outline-none"
-                />
-                <span className="text-[10px] text-slate-400 mt-1 block">Paid leave days per year</span>
+                <span className="text-[10px] text-slate-400 mt-1 block">Added on 1 January. Days not used carry over to the next year.</span>
               </div>
             </div>
           </div>

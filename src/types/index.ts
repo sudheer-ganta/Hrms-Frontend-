@@ -822,17 +822,15 @@ export interface CreateRequestInput {
   reason: string;
 }
 
-export interface LeaveBalanceEntry {
-  quota: number;
-  used: number;
-  pending: number;
-  available: number;
-}
-
 export interface LeaveBalance {
   empCode: string;
   year: number;
-  balances: Record<Exclude<LeaveType, 'UNPAID_LEAVE'>, LeaveBalanceEntry>;
+  quota: number;
+  carriedOver: number;
+  entitled: number;
+  used: number;
+  pending: number;
+  available: number;
 }
 
 // ------------------------------------------------------------------ misc

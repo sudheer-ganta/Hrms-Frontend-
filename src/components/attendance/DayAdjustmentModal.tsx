@@ -16,10 +16,7 @@ interface DayAdjustmentModalProps {
 }
 
 const LEAVE_TYPES: { type: LeaveType; label: string }[] = [
-  { type: 'CASUAL_LEAVE', label: 'Casual Leave (CL)' },
-  { type: 'SICK_LEAVE', label: 'Sick Leave (SL)' },
-  { type: 'EARNED_LEAVE', label: 'Earned Leave (EL)' },
-  { type: 'COMP_OFF', label: 'Comp Off' },
+  { type: 'CASUAL_LEAVE', label: 'Leave' },
   { type: 'UNPAID_LEAVE', label: 'Unpaid Leave (LWP)' },
 ];
 

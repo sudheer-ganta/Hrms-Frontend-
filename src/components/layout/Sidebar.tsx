@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   CalendarPlus,
@@ -16,10 +16,14 @@ import {
   ClipboardCheck,
   Wallet,
   ClipboardList,
+  Palmtree,
   X
 } from 'lucide-react';
 import { AttendanceSource } from '../../types';
 import { useAuth } from '../../context/AuthContext';
+import { api } from '../../services/api';
+import { useDataVersion } from '../../services/dataSync';
+import { istToday } from '../../lib/businessDate';
 
 interface SidebarProps {
   sources: AttendanceSource[];
@@ -31,6 +35,13 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ sources, isOpen = false, onClose }) => {
   const { user, isSuperAdmin, isFounder, isHr, isEmployee } = useAuth();
   const navigate = useNavigate();
+  const dataVersion = useDataVersion();
+  const [leavesLeft, setLeavesLeft] = useState<number | null>(null);
+  useEffect(() => {
+    if (!isEmployee || !user?.empCode) return;
+    api.getLeaveBalance(user.empCode).then((b) => setLeavesLeft(b.available)).catch(() => setLeavesLeft(null));
+  }, [isEmployee, user?.empCode, dataVersion]);
+  const nextYear = Number(istToday().slice(0, 4)) + 1;
 
   // Opens the request form on the employee's own page (My Portal reads ?action=).
   const openRequest = (action: 'leave' | 'other') => {
@@ -49,7 +60,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ sources, isOpen = false, onClo
       heading: 'My Work',
       items: [
         { to: '/my-dashboard', label: 'My Day', icon: LayoutDashboard, iconColor: 'text-sky-500' },
-        { to: '/portal', label: 'My Attendance & Payslip', icon: UserCheck, iconColor: 'text-[#1184b0]' },
+        { to: '/portal', label: 'My Attendance', icon: UserCheck, iconColor: 'text-[#1184b0]' },
+        { to: '/my-leaves', label: 'My Leave Balance', icon: Palmtree, iconColor: 'text-emerald-500' },
         holidaysItem,
       ],
     },
@@ -128,6 +140,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ sources, isOpen = false, onClo
             <p className="text-xs font-bold tracking-wide text-[#1184b0] mb-2.5 flex items-center gap-1.5">
               <CalendarPlus className="w-4 h-4" /> Leave &amp; Requests
             </p>
+            <NavLink to="/my-leaves" onClick={handleNavClick} className="block mb-2.5 rounded-xl bg-white border border-sky-100 px-3 py-2 hover:bg-sky-50">
+              <span className="flex items-baseline justify-between"><span className="text-[11px] font-semibold text-slate-600">Leaves left</span><span className="text-lg font-extrabold text-[#1184b0]">{leavesLeft ?? '–'}</span></span>
+              <span className="block text-[10px] text-slate-500 leading-snug">Next renewal: 1 Jan {nextYear} (+12 days, unused carry over)</span>
+            </NavLink>
             <div className="space-y-2">
               <button
                 type="button"

@@ -441,7 +441,7 @@ export const Approvals: React.FC = () => {
             const empProfile = employees.find(e => e.empCode === req.empCode);
             const isLeave = req.requestType === 'LEAVE';
             const leaveLabel = req.leaveType === 'CASUAL_LEAVE' 
-              ? 'Casual Leave (CL)' 
+              ? 'Leave'
               : req.leaveType === 'SICK_LEAVE' 
               ? 'Sick Leave (SL)' 
               : req.leaveType === 'EARNED_LEAVE' 
