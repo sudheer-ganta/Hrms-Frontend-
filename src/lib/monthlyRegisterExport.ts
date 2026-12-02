@@ -554,7 +554,7 @@ export const buildOtRegister = async (sheets: TimesheetEmployee[], dates: string
     return Number.isFinite(na) && Number.isFinite(nb) && na !== nb ? na - nb : a.empCode.localeCompare(b.empCode);
   });
   const daily = addOtDaySheet(wb, sortedPeople, monthOf(dates), location);
-  daily.orderNo = -1; // the clean list is the first tab
+  (daily as unknown as { orderNo: number }).orderNo = -1; // the clean list is the first tab (orderNo is not in exceljs's type definitions)
   wb.views = [{ x: 0, y: 0, width: 10000, height: 20000, firstSheet: 0, activeTab: 0, visibility: 'visible' }];
   return wb;
 };
