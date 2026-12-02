@@ -32,7 +32,7 @@ export interface RegisterRow {
   empCode: string;
   name: string;
   /** One value per date, same order as `dates`. null leaves the cell empty (future day). */
-  values: (number | null)[];
+  values: (number | string | null)[];
   /** One value per summary column. */
   summary: (number | string)[];
   /** Days worked, used only for the row colour. */
@@ -135,6 +135,7 @@ export const buildRegisterWorkbook = async (spec: RegisterSpec): Promise<Workboo
       cell.font = { bold: i === 0 || !!s.red, color: s.red ? { argb: RED } : undefined };
       if (rowFill && !s.red) cell.fill = solid(rowFill);
     });
+
   });
 
   // Column totals for the date columns (live formulas, so edits in Excel stay consistent).
@@ -157,9 +158,15 @@ export const buildRegisterWorkbook = async (spec: RegisterSpec): Promise<Workboo
     spec.dates.forEach((_, i) => {
       const col = FIRST_DAY_COL + i;
       const letter = ws.getColumn(col).letter;
-      const result = round2(spec.rows.reduce((s, r) => s + (r.values[i] ?? 0), 0));
+      const result = round2(spec.rows.reduce((s, r) => s + (typeof r.values[i] === 'number' ? (r.values[i] as number) : 0), 0));
       const cell = tot.getCell(col);
-      cell.value = { formula: `SUM(${letter}${first}:${letter}${last})`, result };
+      // A weekly off / holiday that was worked shows as text (WO, H) and adds no hours: say how many people worked it instead of a misleading 0.
+      const marks = spec.rows.map((r) => r.values[i]).filter((v): v is string => typeof v === 'string');
+      if (result === 0 && marks.length) {
+        cell.value = `${marks[0]!.replace('½', '')} ×${marks.length}`;
+      } else {
+        cell.value = { formula: `SUM(${letter}${first}:${letter}${last})`, result };
+      }
       cell.numFmt = spec.dayFormat;
       cell.font = { bold: true };
       cell.alignment = { horizontal: 'center' };
@@ -401,27 +408,130 @@ export interface OtRegisterFigures {
   holidayAmount: number;
 }
 
-/** OT register: same layout, overtime hours for each day, then the OT figures from the OT screen (no salary). */
+const WEEKDAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** Grid mark for a weekly off / holiday that was worked: WO, WO½ (half a day) or H. */
+const offDayMark = (d: AttendanceDay): string => {
+  const half = (d.offDayWorkFraction || 0) < 1 ? '½' : '';
+  return (d.isHoliday ? 'H' : 'WO') + half;
+};
+
+interface OtDayLine {
+  date: string; weekday: string; type: string;
+  checkIn: string; checkOut: string; workedMinutes: number; otHours: number; offDayWork: number;
+}
+interface OtPerson { empCode: string; name: string; figures: OtRegisterFigures; days: OtDayLine[] }
+
+const hoursMinutes = (min: number): string => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`;
+
+/**
+ * The clean sheet: one line per day with overtime or weekly-off / holiday work, grouped by person, each group ending in a
+ * total line with the money. Columns: date, what was worked, check-in, check-out, hours at work, OT hours.
+ */
+const addOtDaySheet = (wb: Workbook, people: OtPerson[], month: string, location: string): Worksheet => {
+  const ws = wb.addWorksheet('OT Daily', { views: [{ state: 'frozen', ySplit: 4 }] });
+  const cols: { header: string; width: number; left?: boolean }[] = [
+    { header: 'Emp Code', width: 9 }, { header: 'Employee Name', width: 26, left: true }, { header: 'Date', width: 12 }, { header: 'Day', width: 11 },
+    { header: 'What was worked', width: 38, left: true }, { header: 'Check-in', width: 10 }, { header: 'Check-out', width: 10 },
+    { header: 'Hours at Work', width: 11 }, { header: 'OT Hours', width: 10 }, { header: 'Weekly-off / Holiday Days', width: 13 }, { header: 'Payable (₹)', width: 14 },
+  ];
+  ws.mergeCells(1, 1, 1, cols.length);
+  ws.getCell(1, 1).value = `${monthLabel(month)} · ${location} · Overtime and weekly-off work`;
+  ws.getCell(1, 1).font = { bold: true, size: 13 };
+  ws.mergeCells(2, 1, 2, cols.length);
+  ws.getCell(2, 1).value = "Hours at Work = time at the workplace that day. OT Hours = time inside the overtime hours. Weekly-off and holiday work is paid separately (blue lines). Payable is shown on each person's total line.";
+  ws.getCell(2, 1).font = { italic: true, size: 9, color: { argb: 'FF64748B' } };
+  ws.getCell(2, 1).alignment = { wrapText: true, vertical: 'top' };
+  ws.getRow(2).height = 26;
+
+  cols.forEach((c, i) => {
+    ws.getColumn(i + 1).width = c.width;
+    const cell = ws.getCell(4, i + 1);
+    cell.value = c.header;
+    cell.font = { bold: true };
+    cell.fill = solid(GREY);
+    cell.border = box;
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  });
+  ws.getRow(4).height = 32;
+
+  let r = 5;
+  for (const p of people) {
+    const code = /^[1-9]\d*$/.test(p.empCode) ? Number(p.empCode) : p.empCode;
+    for (const d of p.days) {
+      const row = ws.getRow(r++);
+      const vals: (string | number)[] = [
+        code, p.name, `${d.date.slice(8, 10)}-${d.date.slice(5, 7)}-${d.date.slice(0, 4)}`, d.weekday, d.type,
+        d.checkIn, d.checkOut, d.workedMinutes > 0 ? hoursMinutes(d.workedMinutes) : '', d.otHours || '', d.offDayWork || '', '',
+      ];
+      vals.forEach((v, i) => {
+        const cell = row.getCell(i + 1);
+        cell.value = v;
+        cell.border = box;
+        cell.alignment = { horizontal: cols[i]!.left ? 'left' : 'center' };
+        if (d.offDayWork > 0) cell.fill = solid(BLUE);
+      });
+    }
+    const f = p.figures;
+    const total = ws.getRow(r++);
+    const pay = round2(f.otAmount + f.weeklyOffAmount + f.holidayAmount);
+    const note = [`OT ₹${f.otAmount.toLocaleString('en-IN')}`, f.weeklyOffAmount ? `Weekly-off ₹${f.weeklyOffAmount.toLocaleString('en-IN')}` : '', f.holidayAmount ? `Holiday ₹${f.holidayAmount.toLocaleString('en-IN')}` : ''].filter(Boolean).join(' + ');
+    const vals: (string | number)[] = [code, `Total: ${p.name}`, '', '', note, '', '', '', round2(f.otHours), f.weeklyOffDays + f.holidayDays || '', pay];
+    vals.forEach((v, i) => {
+      const cell = total.getCell(i + 1);
+      cell.value = v;
+      cell.font = { bold: true, color: i === 10 ? { argb: RED } : undefined };
+      cell.fill = solid('FFE0F2FE');
+      cell.border = { top: { style: 'medium', color: { argb: 'FF1E3A5F' } }, bottom: thin, left: thin, right: thin };
+      cell.alignment = { horizontal: cols[i]!.left ? 'left' : 'center' };
+      if (i === 10) cell.numFmt = '#,##0.00';
+    });
+    r++; // blank line between people
+  }
+  ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+  return ws;
+};
+
+/**
+ * OT report. First sheet "OT Daily": a clean list, one line per day with check-in, check-out, hours at work and OT hours, a total
+ * per person. Second sheet "Month Grid": the company's register layout (overtime hours per date; WO / H where a weekly off or
+ * holiday was worked), with the OT figures from the OT screen (no salary).
+ */
 export const buildOtRegister = async (sheets: TimesheetEmployee[], dates: string[], location: string, figures: OtRegisterFigures[]): Promise<Workbook> => {
   const byCode = new Map(figures.map((f) => [f.empCode, f]));
   const rows: RegisterRow[] = [];
+  const people: OtPerson[] = [];
   for (const s of sheets) {
     const f = byCode.get(s.employeeCode);
     if (!f) continue; // only people with OT, weekly-off or holiday work are listed
+    const days: OtDayLine[] = [];
     const values = dates.map((date) => {
       const d = s.days[date];
-      return !d || !d.status ? null : round2((d.overtimeMinutes || 0) / 60);
+      if (!d || !d.status) return null;
+      const ot = round2((d.overtimeMinutes || 0) / 60);
+      const offWork = d.offDayWorkFraction || 0;
+      if (ot > 0 || offWork > 0) {
+        days.push({
+          date, weekday: WEEKDAY_LONG[weekdayOf(date)]!,
+          type: offWork > 0 ? (d.isHoliday ? 'Holiday worked' : d.offDayWorkAsNormalDay ? 'Weekly off worked (paid 1x, after an absence)' : 'Weekly off worked (paid 2x)') : 'Overtime',
+          checkIn: d.firstIn ?? '', checkOut: d.lastOut ?? '', workedMinutes: d.workMinutes || 0, otHours: ot, offDayWork: offWork,
+        });
+      }
+      // A weekly off / holiday that was worked is paid in its own columns, not as OT hours: mark the day so it is visible.
+      if (ot === 0 && offWork > 0) return offDayMark(d);
+      return ot;
     });
+    people.push({ empCode: s.employeeCode, name: s.employeeName, figures: f, days });
     rows.push({
       empCode: s.employeeCode,
       name: s.employeeName,
       values,
-      workedDays: values.filter((v) => (v ?? 0) > 0).length || (f.weeklyOffDays + f.holidayDays > 0 ? LOW_DAYS : 0),
+      workedDays: values.filter((v) => typeof v === 'number' && v > 0).length || (f.weeklyOffDays + f.holidayDays > 0 ? LOW_DAYS : 0),
       summary: [f.otHours, f.perHourRate, f.otAmount, f.weeklyOffDays, f.weeklyOffAmount, f.holidayDays, f.holidayAmount, round2(f.otAmount + f.weeklyOffAmount + f.holidayAmount)],
     });
   }
-  return buildRegisterWorkbook({
-    sheetName: 'Overtime',
+  const wb = await buildRegisterWorkbook({
+    sheetName: 'Month Grid',
     month: monthOf(dates),
     location,
     dates,
@@ -439,6 +549,14 @@ export const buildOtRegister = async (sheets: TimesheetEmployee[], dates: string
       { header: 'Total OT Payable (₹)', width: 14, red: true, fmt: '#,##0.00' },
     ],
   });
+  const sortedPeople = [...people].sort((a, b) => {
+    const na = Number(a.empCode), nb = Number(b.empCode);
+    return Number.isFinite(na) && Number.isFinite(nb) && na !== nb ? na - nb : a.empCode.localeCompare(b.empCode);
+  });
+  const daily = addOtDaySheet(wb, sortedPeople, monthOf(dates), location);
+  daily.orderNo = -1; // the clean list is the first tab
+  wb.views = [{ x: 0, y: 0, width: 10000, height: 20000, firstSheet: 0, activeTab: 0, visibility: 'visible' }];
+  return wb;
 };
 
 export const registerFilename = (kind: string, dates: string[], location: string): string => {
