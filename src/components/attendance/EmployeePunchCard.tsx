@@ -40,6 +40,7 @@ export const EmployeePunchCard: React.FC<EmployeePunchCardProps> = ({
   // Live Clock (IST)
   const [istTimeStr, setIstTimeStr] = useState<string>('');
   const [istDateStr, setIstDateStr] = useState<string>('');
+  const [istSeconds, setIstSeconds] = useState<number>(0);
 
   // Punch state
   const [punchStatus, setPunchStatus] = useState<PunchStatus | null>(null);
@@ -76,6 +77,9 @@ export const EmployeePunchCard: React.FC<EmployeePunchCardProps> = ({
 
       setIstTimeStr(timeFmt.format(now));
       setIstDateStr(dateFmt.format(now));
+      // Seconds since IST midnight, for the live work timer.
+      const ist = new Date(now.getTime() + 5.5 * 3600 * 1000);
+      setIstSeconds(ist.getUTCHours() * 3600 + ist.getUTCMinutes() * 60 + ist.getUTCSeconds());
     };
 
     updateISTClock();
@@ -185,6 +189,24 @@ export const EmployeePunchCard: React.FC<EmployeePunchCardProps> = ({
   const pending = punchStatus?.pendingPunch ?? null;
   const canIn = punchStatus?.nextAction === 'IN' && !pending;
   const canOut = punchStatus?.nextAction === 'OUT' && !pending;
+
+  // Live timer: runs from the first check-in until check-out; stops once checked out.
+  const isWorking = !!punchStatus?.inProgress && !!punchStatus?.firstIn;
+  const liveWorkText = (() => {
+    if (!isWorking || !punchStatus?.firstIn) return `${formatMinutes(punchStatus?.workMinutes)} hrs`;
+    const [h, m] = punchStatus.firstIn.split(':').map(Number);
+    let elapsed = istSeconds - ((h || 0) * 3600 + (m || 0) * 60);
+    if (elapsed < 0) elapsed += 24 * 3600; // night shift crossing midnight
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${pad(Math.floor(elapsed / 3600))}:${pad(Math.floor((elapsed % 3600) / 60))}:${pad(elapsed % 60)} hrs`;
+  })();
+
+  // While working, re-check the server every minute so an approved check-out stops the timer.
+  useEffect(() => {
+    if (!isWorking) return;
+    const t = setInterval(() => { void loadTodayPunchStatus(); }, 60000);
+    return () => clearInterval(t);
+  }, [isWorking, empCode]);
 
   return (
     <div className="bg-gradient-to-br from-white via-slate-50/70 to-sky-50/40 rounded-2xl border border-slate-200/80 shadow-md p-5 sm:p-6 transition-all relative overflow-hidden">
@@ -353,7 +375,7 @@ export const EmployeePunchCard: React.FC<EmployeePunchCardProps> = ({
               <span className="text-amber-400 font-semibold">{punchStatus?.inProgress ? 'Working now' : punchStatus?.statusLabel || 'Pending'}</span>
             </div>
             <div className="text-2xl font-mono font-extrabold text-white mb-1">
-              {`${formatMinutes(punchStatus?.workMinutes)} hrs`}
+              {liveWorkText}
             </div>
           </div>
 
