@@ -9,7 +9,8 @@ import { PiggyBank, Search, FileSpreadsheet, Loader2, Info } from 'lucide-react'
 import { istMonth, monthLabel, monthOptions as monthOptionKeys } from '../lib/businessDate';
 import { errorMessage } from '../lib/apiError';
 import { inr } from '../lib/utils';
-import { downloadPfExcel, PfExportRow } from '../lib/pfExport';
+import type { PfExportRow } from '../lib/pfExport';
+import { buildPfRegister, saveWorkbook } from '../lib/monthlyRegisterExport';
 
 interface PfDeductionsProps {
   sources: AttendanceSource[];
@@ -103,7 +104,9 @@ export const PfDeductions: React.FC<PfDeductionsProps> = ({ activeSourceId, sour
         pfWages: s.pfWages ?? 0, employeePf: s.pfDeduction, employerEpf: s.employerEpf ?? 0, employerEps: s.employerEps ?? 0,
         admin: s.employerPfAdmin ?? 0, edli: s.employerEdli ?? 0,
       }));
-      await downloadPfExcel(out, selectedMonth, selectedMonthLabel);
+      const location = sources.find((s) => s.id === activeSourceId)?.name ?? 'All locations';
+      const wb = await buildPfRegister(out, selectedMonth, location);
+      await saveWorkbook(wb, `ColorMyles_PF_Register_${selectedMonth}.xlsx`);
     } finally {
       setIsExporting(false);
     }

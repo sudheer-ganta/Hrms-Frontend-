@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { AttendanceDay, TimesheetEmployee, EmployeePayrollSummary } from '../../types';
 import { TableSkeleton } from '../common/TableSkeleton';
 import { EmptyState } from '../common/EmptyState';
-import { exportPayrollTimesheetCSV } from '../../lib/payrollExport';
+import { buildPayrollRegister, locationOf, registerFilename, saveWorkbook } from '../../lib/monthlyRegisterExport';
 import { sheetRangeLabel } from '../../lib/attendanceSheetExport';
 import { EmployeeDrawer } from '../employees/EmployeeDrawer';
 import { DayAdjustmentModal } from './DayAdjustmentModal';
@@ -29,9 +29,11 @@ export const TimesheetMatrix: React.FC<TimesheetMatrixProps> = ({
   const [selectedDay, setSelectedDay] = useState<AttendanceDay | null>(null);
   const [drawerEmployee, setDrawerEmployee] = useState<TimesheetEmployee | null>(null);
 
-  const handleExportPayroll = () => {
+  const handleExportPayroll = async () => {
     if (timesheets.length === 0) return;
-    exportPayrollTimesheetCSV(timesheets, dates, dateRangeLabel ?? sheetRangeLabel(dates), payrollSummaries);
+    const location = locationOf(timesheets);
+    const wb = await buildPayrollRegister(timesheets, dates, location, payrollSummaries);
+    await saveWorkbook(wb, registerFilename('Payroll', dates, location));
   };
 
   const renderCell = (day: AttendanceDay | undefined) => {
@@ -65,10 +67,10 @@ export const TimesheetMatrix: React.FC<TimesheetMatrixProps> = ({
             onClick={handleExportPayroll}
             disabled={timesheets.length === 0}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-heading font-bold rounded-xl shadow-xs transition-all active:scale-95 disabled:opacity-50"
-            title="Download a CSV with attendance and salary figures for payroll"
+            title="Download an Excel file with attendance and salary figures for payroll"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
-            <span>Payroll CSV (with salary)</span>
+            <span>Payroll Excel (with salary)</span>
           </button>
         </div>
       </div>

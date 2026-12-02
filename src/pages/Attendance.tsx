@@ -9,12 +9,11 @@ import { api, refreshApiData } from '../services/api';
 import { useDataVersion, useLastUpdatedTime } from '../services/dataSync';
 import { errorMessage } from '../lib/apiError';
 import { datesBetween, istToday } from '../lib/businessDate';
-import { downloadAttendanceSheet, groupPunches } from '../lib/attendanceSheetExport';
+import { buildAttendanceRegister, registerFilename, saveWorkbook } from '../lib/monthlyRegisterExport';
 import {
   AttendanceDay,
   AttendanceSummary,
   TimesheetEmployee,
-  RawPunch,
   Pagination,
   AttendanceSource,
   EmployeePayrollSummary,
@@ -104,25 +103,6 @@ export const Attendance: React.FC<AttendancePageProps> = ({ sources, activeSourc
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, activeSourceId, company, fromDate, toDate, searchQuery, statusFilter, dataVersion]);
 
-  // Every machine punch in the range, so the Excel file can show lunch and other break punches (Out1 to In8).
-  const fetchAllPunches = async (sheets: TimesheetEmployee[]): Promise<RawPunch[]> => {
-    const PAGE = 200;
-    const base = { fromDate, toDate, limit: PAGE };
-    // A search for one or a few people only needs their own punches.
-    const codes = sheets.length <= 3 ? sheets.map((t) => t.employeeCode) : [undefined];
-    const all: RawPunch[] = [];
-    for (const employeeCode of codes) {
-      const first = await api.getRawPunches({ ...base, employeeCode, page: 1 });
-      all.push(...first.data);
-      const pages = Array.from({ length: Math.max(0, first.pagination.totalPages - 1) }, (_, i) => i + 2);
-      for (let i = 0; i < pages.length; i += 4) {
-        const batch = await Promise.all(pages.slice(i, i + 4).map((page) => api.getRawPunches({ ...base, employeeCode, page })));
-        for (const res of batch) all.push(...res.data);
-      }
-    }
-    return all;
-  };
-
   // Both the Daily list and the Monthly Sheet download the same In/Out report: one block per employee, one row per date.
   const exportInOutSheet = async () => {
     setIsExporting(true);
@@ -132,8 +112,14 @@ export const Attendance: React.FC<AttendancePageProps> = ({ sources, activeSourc
         ? timesheets
         : await api.getTimesheet({ siteId, company: companyParam, fromDate, toDate, search: searchQuery.trim() || undefined });
       if (sheets.length === 0) return;
-      const punches = groupPunches(await fetchAllPunches(sheets));
-      await downloadAttendanceSheet(sheets, datesBetween(fromDate, toDate), punches);
+      const dates = datesBetween(fromDate, toDate);
+      const location = sources.find((s) => s.id === activeSourceId)?.name ?? 'All locations';
+      // Same monthly register layout as every other Excel download (1 / 0.5 / 0 per day).
+      // The totals at the end come from the payroll engine for a whole month, so they match the payslip.
+      const payroll: Record<string, EmployeePayrollSummary> = {};
+      for (const p of await api.getAllPayroll(toDate.slice(0, 7)).catch(() => [] as EmployeePayrollSummary[])) payroll[p.empCode] = p;
+      const wb = await buildAttendanceRegister(sheets, dates, location, payroll);
+      await saveWorkbook(wb, registerFilename('Attendance', dates, location));
     } catch (err) {
       setError(errorMessage(err, 'Could not create the Excel file'));
     } finally {

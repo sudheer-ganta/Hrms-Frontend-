@@ -18,9 +18,10 @@ import {
   CheckCircle2,
   Loader2,
 } from 'lucide-react';
-import { istMonth, monthLabel, monthOptions as monthOptionKeys } from '../lib/businessDate';
+import { daysInMonth, istMonth, monthLabel, monthOptions as monthOptionKeys } from '../lib/businessDate';
 import { errorMessage } from '../lib/apiError';
-import { downloadOtExcel, hasOtActivity } from '../lib/otExport';
+import { hasOtActivity } from '../lib/otExport';
+import { buildOtRegister, registerFilename, saveWorkbook } from '../lib/monthlyRegisterExport';
 
 interface OTCalculatorProps {
   sources: AttendanceSource[];
@@ -505,7 +506,13 @@ export const OTCalculator: React.FC<OTCalculatorProps> = ({
           holidayAmount: r.holidayAmount,
         }))
         .filter(hasOtActivity);
-      await downloadOtExcel(rows, selectedMonth, selectedMonthLabel);
+      // Same monthly register layout as the attendance download: overtime hours for each day, OT figures at the end.
+      const dates = daysInMonth(selectedMonth);
+      const siteId = activeSourceId !== 'all' ? activeSourceId : undefined;
+      const sheets = await api.getTimesheet({ siteId, fromDate: dates[0]!, toDate: dates[dates.length - 1]! });
+      const location = sources.find((s) => s.id === activeSourceId)?.name ?? 'All locations';
+      const wb = await buildOtRegister(sheets, dates, location, rows);
+      await saveWorkbook(wb, registerFilename('OT', dates, location));
     } catch (err) {
       setSaveError(errorMessage(err, 'Could not create the Excel file'));
     } finally {

@@ -8,8 +8,8 @@ import { useDataVersion } from '../services/dataSync';
 import { useAuth } from '../context/AuthContext';
 import { addMonths, formatInstantIst, istMonth, monthLabel } from '../lib/businessDate';
 import { errorMessage } from '../lib/apiError';
-import { downloadCsvFile } from '../lib/payrollExport';
-import { buildPaySheetCsv, buildPaySteps, pendingForMonth, stepsNeedingAttention, summarizePay } from '../lib/payRun';
+import { buildPayRunRegister, saveWorkbook } from '../lib/monthlyRegisterExport';
+import { buildPaySteps, pendingForMonth, stepsNeedingAttention, summarizePay } from '../lib/payRun';
 import type { PayStep } from '../lib/payRun';
 import type { AttendanceCoverage, AttendanceRegularizationRequest, EmployeePayrollSummary, PayrollRunStatus } from '../types';
 import { PayrollCloseReviewModal } from '../components/settings/PayrollCloseReviewModal';
@@ -89,9 +89,14 @@ export const PayRun: React.FC = () => {
     }
   };
 
-  const downloadSheet = () => {
+  const downloadSheet = async () => {
     if (!shown) return;
-    downloadCsvFile(buildPaySheetCsv(shown.rows, monthLabel(month), !!locked), `ColorMyles_Salary_${month}.csv`);
+    try {
+      const wb = await buildPayRunRegister(shown.rows, month, 'All locations', !!locked);
+      await saveWorkbook(wb, `ColorMyles_Salary_Register_${month}.xlsx`);
+    } catch (err) {
+      setError(errorMessage(err, 'Could not create the Excel file.'));
+    }
   };
 
   return (
