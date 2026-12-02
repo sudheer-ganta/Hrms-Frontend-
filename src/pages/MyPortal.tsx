@@ -11,9 +11,9 @@ import { errorMessage } from '../lib/apiError';
 import { addMonths, formatBusinessDate, formatBusinessDay, istMonth, istToday, monthLabel, monthOptions } from '../lib/businessDate';
 import { formatMinutes, metaFor } from '../lib/attendanceDisplay';
 import { inr } from '../lib/utils';
-import { EmployeePunchCard } from '../components/attendance/EmployeePunchCard';
 import { AttendanceCalendar } from '../components/attendance/AttendanceCalendar';
 import { DayAdjustmentModal } from '../components/attendance/DayAdjustmentModal';
+import { TimeInput12 } from '../components/TimeInput12';
 import { PayslipModal } from '../components/payroll/PayslipModal';
 import type {
   AttendanceDay, AttendanceRegularizationRequest, EmployeePayrollSummary, EmployeeProfile, LeaveBalance, LeaveType, RequestType,
@@ -74,6 +74,29 @@ export const MyPortal: React.FC = () => {
   useEffect(() => {
     if (isEmployee && user?.empCode) setSelectedEmpCode(user.empCode);
   }, [isEmployee, user?.empCode]);
+
+  // For "Forgot to punch": look up what is already recorded on the chosen date, so only the missing time is asked.
+  const [punchLookup, setPunchLookup] = useState<{ date: string; firstIn: string | null; lastOut: string | null } | null>(null);
+  useEffect(() => {
+    if (modal !== 'other' || form.requestType !== 'MISSED_PUNCH' || !form.date || !selectedEmpCode) { setPunchLookup(null); return; }
+    let cancelled = false;
+    const date = form.date;
+    setPunchLookup(null);
+    api.getAttendanceCalendar(date.slice(0, 7), selectedEmpCode)
+      .then((cal) => {
+        if (cancelled) return;
+        const d = cal.days.find((x) => x.businessDate === date);
+        setPunchLookup({ date, firstIn: d?.firstIn || null, lastOut: d?.lastOut || null });
+      })
+      .catch(() => { if (!cancelled) setPunchLookup({ date, firstIn: null, lastOut: null }); });
+    return () => { cancelled = true; };
+  }, [modal, form.requestType, form.date, selectedEmpCode]);
+  const lookupReady = punchLookup?.date === form.date;
+  const hasIn = !!punchLookup?.firstIn, hasOut = !!punchLookup?.lastOut;
+  const askIn = !lookupReady || !hasIn || hasOut;   // missing in, or both present (correction), or still loading
+  const askOut = !lookupReady || !hasOut || hasIn;
+  const needIn = !lookupReady || !hasIn;
+  const needOut = !lookupReady || !hasOut;
 
   // Admins pick an employee from the roster the server returns (no hard-coded default employee).
   useEffect(() => {
@@ -144,8 +167,8 @@ export const MyPortal: React.FC = () => {
         endDate: form.endDate && form.endDate !== form.date ? form.endDate : undefined,
         halfDay: form.requestType === 'LEAVE' && form.halfDay ? true : undefined,
         leaveType: form.requestType === 'LEAVE' ? form.leaveType : undefined,
-        inTime: form.requestType === 'MISSED_PUNCH' ? form.inTime : undefined,
-        outTime: form.requestType === 'MISSED_PUNCH' ? form.outTime : undefined,
+        inTime: (form.requestType === 'MISSED_PUNCH' ? askIn : form.requestType !== 'LEAVE') && form.inTime ? form.inTime : undefined,
+        outTime: (form.requestType === 'MISSED_PUNCH' ? askOut : form.requestType !== 'LEAVE') && form.outTime ? form.outTime : undefined,
         reason: form.reason.trim(),
       });
       setModal(null);
@@ -223,25 +246,7 @@ export const MyPortal: React.FC = () => {
             </div>
           </div>
         </div>
-      ) : (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#1184b0] to-[#011638] text-white flex items-center justify-center font-heading font-extrabold text-xl">{initials}</div>
-            <div>
-              <h1 className="text-lg font-heading font-extrabold text-slate-900">Welcome, {profile?.name ?? user?.name}</h1>
-              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 font-medium mt-1">
-                <span className="font-mono font-bold text-[#1184b0]">ID: {selectedEmpCode}</span>
-                {profile?.department && (<><span>•</span><span>{profile.department}</span></>)}
-                {profile?.designation && (<><span>•</span><span>{profile.designation}</span></>)}
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5 shrink-0">
-            <button onClick={() => openModal('leave')} className="px-3.5 py-2 bg-gradient-to-r from-[#1184b0] to-[#011638] text-white text-xs font-bold rounded-xl shadow-md flex items-center gap-1.5"><Plus className="w-3.5 h-3.5" /> Apply Leave</button>
-            <button onClick={() => openModal('other')} className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-[#1184b0]" /> Regularize / WFH / OD</button>
-          </div>
-        </div>
-      )}
+      ) : null}
 
       {notice && (
         <div className={`p-3.5 border rounded-xl text-xs font-semibold flex items-center gap-2 ${notice.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'}`}>
@@ -252,9 +257,7 @@ export const MyPortal: React.FC = () => {
       {loadError && !isLoading && <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs font-semibold">{loadError}</div>}
 
       {isEmployee && <AttendanceCheckBanner />}
-      {isEmployee ? (
-        <EmployeePunchCard empCode={selectedEmpCode} empName={profile?.name} onPunchSuccess={() => void load(selectedEmpCode)} />
-      ) : (
+      {isEmployee ? null : (
         <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center text-[#1184b0] shrink-0"><Clock className="w-5 h-5" /></div>
@@ -274,6 +277,14 @@ export const MyPortal: React.FC = () => {
         </div>
       )}
 
+      <div className="flex flex-wrap items-center gap-2 bg-slate-100 p-1 rounded-2xl text-xs font-semibold">
+        {([['attendance', CalendarCheck2, `My Attendance (${recorded.length})`], ['requests', Send, `Requests (${requests.length})`], ['salary', DollarSign, 'Salary Breakup (Annexure K)']] as const).filter(([key]) => !(isEmployee && key === 'salary')).map(([key, Icon, label]) => (
+          <button key={key} type="button" onClick={() => setActiveTab(key)} className={`flex-1 py-2.5 rounded-xl transition flex items-center justify-center gap-2 ${activeTab === key ? 'bg-white text-[#1184b0] shadow-xs font-bold' : 'text-slate-600 hover:text-slate-900'}`}>
+            <Icon className="w-4 h-4" /><span>{label}</span>
+          </button>
+        ))}
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200/80 px-4 py-3 shadow-xs">
         <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
           <CalendarIcon className="w-4 h-4 text-[#1184b0]" />
@@ -291,22 +302,8 @@ export const MyPortal: React.FC = () => {
       </div>
 
       {/* Overtime is shown only for people whose Overtime switch is on (Employees page). */}
+      {((profile && profile.otEligible !== false) || !isEmployee) && (
       <div className={`grid grid-cols-2 sm:grid-cols-3 ${profile && profile.otEligible !== false ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-3.5`}>
-        <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
-          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Days paid</span>
-          <div className="flex items-baseline gap-1 mt-1"><span className="text-2xl font-heading font-extrabold text-emerald-600">{payroll ? `${payroll.payableDays}d` : '—'}</span><span className="text-xs text-slate-400 font-medium">{payroll ? `/ ${payroll.elapsedDays}d elapsed` : ''}</span></div>
-          <span className="text-[10px] text-slate-500 block mt-0.5">{monthLabel(month)}</span>
-        </div>
-        <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
-          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Holidays / Paid Leave</span>
-          <span className="text-2xl font-heading font-extrabold text-purple-700 mt-1 block">{payroll ? `${payroll.holidays} / ${payroll.leaveDays}` : '—'}</span>
-          <span className="text-[10px] text-purple-700 font-semibold block mt-0.5">Paid, no loss of pay</span>
-        </div>
-        <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
-          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Days lost (no pay)</span>
-          <span className="text-2xl font-heading font-extrabold text-rose-600 mt-1 block">{payroll ? `${payroll.lopDays}d` : '—'}</span>
-          <span className="text-[10px] text-slate-500 block mt-0.5">{payroll ? `${payroll.halfDays} half-day, ${payroll.missedPunchDays} missed punch` : ''}</span>
-        </div>
         {profile && profile.otEligible !== false && (
         <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Overtime</span>
@@ -326,17 +323,10 @@ export const MyPortal: React.FC = () => {
         </div>
         )}
       </div>
-
-      <div className="flex flex-wrap items-center gap-2 bg-slate-100 p-1 rounded-2xl text-xs font-semibold">
-        {([['attendance', CalendarCheck2, `My Attendance (${recorded.length})`], ['requests', Send, `Requests (${requests.length})`], ['salary', DollarSign, 'Salary Breakup (Annexure K)']] as const).filter(([key]) => !(isEmployee && key === 'salary')).map(([key, Icon, label]) => (
-          <button key={key} type="button" onClick={() => setActiveTab(key)} className={`flex-1 py-2.5 rounded-xl transition flex items-center justify-center gap-2 ${activeTab === key ? 'bg-white text-[#1184b0] shadow-xs font-bold' : 'text-slate-600 hover:text-slate-900'}`}>
-            <Icon className="w-4 h-4" /><span>{label}</span>
-          </button>
-        ))}
-      </div>
+      )}
 
       {activeTab === 'attendance' && (
-        <div className="space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
           <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-card space-y-4">
             <span className="font-heading font-bold text-slate-900 text-sm flex items-center gap-2"><CalendarIcon className="w-4 h-4 text-[#1184b0]" />{monthLabel(month)}</span>
             <AttendanceCalendar days={days} showTimes />
@@ -380,26 +370,6 @@ export const MyPortal: React.FC = () => {
 
       {activeTab === 'requests' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {balance && (
-              <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Leaves remaining in {balance.year}</span>
-                <span className="text-2xl font-heading font-extrabold text-sky-600 mt-1 block">{balance.available} <span className="text-xs text-slate-400 font-medium">of {balance.entitled}</span></span>
-                <span className="text-[10px] text-slate-500">
-                  {balance.used} used{balance.pending ? `, ${balance.pending} pending` : ''}
-                  {balance.quota ? ` · ${balance.quota} new + ${balance.carriedOver} carried over` : ''}
-                </span>
-              </div>
-            )}
-            <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Quick Actions</span>
-              <div className="flex items-center gap-2 mt-2">
-                <button type="button" onClick={() => openModal('leave')} className="flex-1 py-1.5 px-2.5 bg-[#1184b0] hover:bg-[#0d6c92] text-white rounded-xl text-[11px] font-semibold">Apply Leave</button>
-                <button type="button" onClick={() => openModal('other')} className="flex-1 py-1.5 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[11px] font-semibold">Other</button>
-              </div>
-            </div>
-          </div>
-
           <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-card space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h2 className="text-sm font-heading font-bold text-slate-900">Submitted Applications & Status</h2>
@@ -564,10 +534,29 @@ export const MyPortal: React.FC = () => {
               {form.requestType === 'LEAVE' && (
                 <label className="flex items-center gap-2 font-medium text-slate-700"><input type="checkbox" checked={form.halfDay} disabled={!!form.endDate && form.endDate !== form.date} onChange={(e) => setForm((f) => ({ ...f, halfDay: e.target.checked }))} /> Half day (single date only)</label>
               )}
-              {form.requestType === 'MISSED_PUNCH' && (
+              {form.requestType === 'MISSED_PUNCH' && form.date && (
+                <div className="space-y-2">
+                  {!lookupReady ? (
+                    <p className="text-[11px] text-slate-500">Checking what is recorded for this date…</p>
+                  ) : hasIn && !hasOut ? (
+                    <p className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-medium">You checked in at <strong>{punchLookup?.firstIn}</strong> but did not check out. Enter your check-out time.</p>
+                  ) : !hasIn && hasOut ? (
+                    <p className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-medium">Your check-out is recorded at <strong>{punchLookup?.lastOut}</strong> but there is no check-in. Enter your check-in time.</p>
+                  ) : hasIn && hasOut ? (
+                    <p className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 font-medium">This day already has check-in {punchLookup?.firstIn} and check-out {punchLookup?.lastOut}. Enter only the time that is wrong.</p>
+                  ) : (
+                    <p className="text-[11px] text-slate-500">No punches are recorded for this date. Enter both times.</p>
+                  )}
+                  <div className="grid grid-cols-2 gap-2">
+                    {askIn && <div><label className="font-semibold text-slate-700 block mb-1">Check-in time</label><TimeInput12 required={needIn} value={form.inTime} onChange={(v) => setForm((f) => ({ ...f, inTime: v }))} /></div>}
+                    {askOut && <div><label className="font-semibold text-slate-700 block mb-1">Check-out time</label><TimeInput12 required={needOut} value={form.outTime} onChange={(v) => setForm((f) => ({ ...f, outTime: v }))} /></div>}
+                  </div>
+                </div>
+              )}
+              {(form.requestType === 'WORK_FROM_HOME' || form.requestType === 'ON_DUTY') && (
                 <div className="grid grid-cols-2 gap-2">
-                  <div><label className="font-semibold text-slate-700 block mb-1">In time</label><input type="time" required value={form.inTime} onChange={(e) => setForm((f) => ({ ...f, inTime: e.target.value }))} className={inputCls} /></div>
-                  <div><label className="font-semibold text-slate-700 block mb-1">Out time</label><input type="time" required value={form.outTime} onChange={(e) => setForm((f) => ({ ...f, outTime: e.target.value }))} className={inputCls} /></div>
+                  <div><label className="font-semibold text-slate-700 block mb-1">From time (optional)</label><TimeInput12 value={form.inTime} onChange={(v) => setForm((f) => ({ ...f, inTime: v }))} /></div>
+                  <div><label className="font-semibold text-slate-700 block mb-1">To time (optional)</label><TimeInput12 value={form.outTime} onChange={(v) => setForm((f) => ({ ...f, outTime: v }))} /></div>
                 </div>
               )}
               <div><label className="font-semibold text-slate-700 block mb-1">Reason</label><textarea required rows={3} value={form.reason} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 focus:outline-none" /></div>

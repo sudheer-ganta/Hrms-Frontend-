@@ -5,7 +5,7 @@ import { normalizeError } from '../lib/apiError';
 import { askForOtp } from '../lib/otpPrompt';
 import type {
   AttendanceCalendar, AttendanceDay, AttendanceDaysResponse, AttendanceRegularizationRequest, AttendanceSource, AttendanceStatus,
-  AttendanceAdjustmentRow, AuditMeta, AuditPage, AuditSessionPage, CompanyHoliday, CreateRequestInput, DashboardEmployeeList, DashboardListCategory, DashboardStats, EmployeePayrollSummary, EmployeeProfile, EmployeeProfileInput,
+  AttendanceAdjustmentRow, AuditMeta, AuditPage, AuditSessionPage, CompanyHoliday, CreateRequestInput, DashboardEmployeeList, DashboardListCategory, DashboardStats, EmployeeExtras, EmployeePayrollSummary, EmployeeProfile, EmployeeProfileInput,
   AttendanceCoverage, HRMSPolicySettings, HealthStatus, RulesDocument, LeaveBalance, LeaveType, OtAdjustments, Pagination, PayrollRunStatus, PolicyUpdate, PunchResult,
   PunchRequest, PunchStatus, RawPunchResponse, SalaryBreakdown, SchedulerStatus, SendPayslipResponse, Site, SyncAllResult, SyncLogsResponse,
   SyncResult, TimesheetEmployee,
@@ -247,6 +247,10 @@ export const api = {
   cancelRequest: (id: string) => post<AttendanceRegularizationRequest>(`/requests/${id}/cancel`),
   revokeRequest: (id: string, reason: string) => post<AttendanceRegularizationRequest>(`/requests/${id}/revoke`, { reason }),
   retryApplyRequest: (id: string) => post<AttendanceRegularizationRequest>(`/requests/${id}/apply`),
+  getEmployeeExtras: (empCode: string) => get<EmployeeExtras>(`/employee-extras/${encodeURIComponent(empCode)}`),
+  /** photo: a data URL or null; avatar: a built-in character id or null. A key that is left out is not changed. */
+  setEmployeePicture: (empCode: string, picture: { photo?: string | null; avatar?: string | null }) =>
+    put<EmployeeExtras>(`/employee-extras/${encodeURIComponent(empCode)}`, picture),
   getLeaveBalance: (empCode: string, year?: number) => get<LeaveBalance>(`/requests/balance/${encodeURIComponent(empCode)}`, year ? { year } : undefined),
 
   // ---- realtime

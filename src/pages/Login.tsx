@@ -103,15 +103,16 @@ export const Login: React.FC = () => {
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#011638] to-[#1184b0] text-white font-extrabold text-2xl shadow-lg shadow-[#1184b0]/25 mb-4 ring-4 ring-[#1184b0]/10">
               CM
             </div>
-            <h1 className="text-2xl font-extrabold font-heading tracking-tight text-slate-900 flex items-center justify-center gap-2">
+            <h1 className="text-3xl font-extrabold font-heading tracking-tight text-slate-900 flex items-center justify-center gap-2.5">
               ColorMyles <span className="text-xs bg-[#1184b0]/15 text-[#1184b0] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">HRMS</span>
             </h1>
-            <p className="text-xs text-slate-500 mt-1.5 font-medium">Enterprise Attendance, Payroll & Self-Service</p>
+            <p className="text-sm text-slate-500 mt-2 font-medium">Attendance, payroll and self-service in one place</p>
+            <p className="text-base font-heading font-bold text-slate-800 mt-6">Sign in to your account</p>
           </div>
 
           {/* Error Alert */}
           {error && (
-            <div className="mb-6 p-3.5 bg-rose-50 border border-rose-200 rounded-2xl text-rose-700 text-xs font-semibold flex items-center gap-2">
+            <div className="mb-6 p-3.5 bg-rose-50 border border-rose-200 rounded-2xl text-rose-700 text-sm font-semibold flex items-center gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
               <span>{error}</span>
             </div>
@@ -121,8 +122,8 @@ export const Login: React.FC = () => {
           {challenge && (
             <form onSubmit={handleVerify} className="space-y-4">
               <div className="text-center">
-                <p className="text-sm font-bold text-slate-900">Check your email</p>
-                <p className="text-xs text-slate-500 mt-1">We sent a 6-digit code to <span className="font-semibold text-slate-700">{challenge.sentTo}</span>. It expires in {Math.round(challenge.expiresInSeconds / 60)} minutes.</p>
+                <p className="text-lg font-heading font-bold text-slate-900">Check your email</p>
+                <p className="text-sm text-slate-500 mt-1.5">We sent a 6-digit code to <span className="font-semibold text-slate-700">{challenge.sentTo}</span>. It expires in {Math.round(challenge.expiresInSeconds / 60)} minutes.</p>
               </div>
               <input
                 type="text"
@@ -135,15 +136,15 @@ export const Login: React.FC = () => {
                 autoFocus
                 className="w-full text-center tracking-[0.5em] text-2xl font-bold py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-[#1184b0] focus:bg-white transition-all"
               />
-              {resendMsg && <p className="text-[11px] text-emerald-700 text-center font-medium">{resendMsg}</p>}
+              {resendMsg && <p className="text-sm text-emerald-700 text-center font-medium">{resendMsg}</p>}
               <button
                 type="submit"
                 disabled={loading || code.length !== 6}
-                className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#1184b0] to-[#011638] hover:opacity-95 text-white font-bold text-xs tracking-wide uppercase transition-all shadow-lg shadow-[#1184b0]/25 flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-50"
+                className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-[#1184b0] to-[#011638] hover:opacity-95 text-white font-semibold text-base transition-all shadow-lg shadow-[#1184b0]/25 flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-50"
               >
                 {loading ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <><span>Verify and sign in</span><ArrowRight className="w-4 h-4" /></>}
               </button>
-              <div className="flex items-center justify-between text-[11px]">
+              <div className="flex items-center justify-between text-sm">
                 <button type="button" onClick={backToPassword} className="text-slate-500 hover:text-slate-700 font-semibold">Back</button>
                 <button type="button" onClick={handleResend} className="text-[#1184b0] hover:text-[#0d6c92] font-semibold">Send a new code</button>
               </div>
@@ -154,8 +155,8 @@ export const Login: React.FC = () => {
           {!challenge && (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Email Address or Employee ID
+              <label className="block text-sm font-semibold text-slate-700 mb-2">
+                Email or Employee ID
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -165,15 +166,15 @@ export const Login: React.FC = () => {
                   type="text"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="Email address or Employee ID" autoComplete="username"
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1184b0] focus:bg-white transition-all"
+                  placeholder="Enter email or Employee ID" autoComplete="username"
+                  className="w-full pl-11 pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-base font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1184b0] focus:bg-white transition-all"
                   required
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              <label className="block text-sm font-semibold text-slate-700 mb-2">
                 Password
               </label>
               <div className="relative">
@@ -185,7 +186,7 @@ export const Login: React.FC = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••" autoComplete="current-password"
-                  className="w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1184b0] focus:bg-white transition-all"
+                  className="w-full pl-11 pr-11 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-base font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1184b0] focus:bg-white transition-all"
                   required
                 />
                 <button
@@ -201,7 +202,7 @@ export const Login: React.FC = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full mt-2 py-3 px-4 rounded-xl bg-gradient-to-r from-[#1184b0] to-[#011638] hover:opacity-95 text-white font-bold text-xs tracking-wide uppercase transition-all shadow-lg shadow-[#1184b0]/25 flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-50"
+              className="w-full mt-2 py-3.5 px-4 rounded-xl bg-gradient-to-r from-[#1184b0] to-[#011638] hover:opacity-95 text-white font-semibold text-base transition-all shadow-lg shadow-[#1184b0]/25 flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-50"
             >
               {loading ? (
                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -216,7 +217,7 @@ export const Login: React.FC = () => {
           )}
 
           {/* Footer Information */}
-          <div className="mt-8 pt-6 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+          <div className="mt-8 pt-6 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
             <div className="flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
               <span className="font-medium">Secure session</span>

@@ -1,11 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import {
   Clock,
-  MapPin,
   CheckCircle2,
   LogIn,
   LogOut,
-  RefreshCw,
   ShieldCheck,
   Building2,
   Navigation,
@@ -64,7 +62,6 @@ export const EmployeePunchCard: React.FC<EmployeePunchCardProps> = ({
         timeZone: 'Asia/Kolkata',
         hour: '2-digit',
         minute: '2-digit',
-        second: '2-digit',
         hour12: true,
       });
       const dateFmt = new Intl.DateTimeFormat('en-US', {
@@ -198,7 +195,7 @@ export const EmployeePunchCard: React.FC<EmployeePunchCardProps> = ({
     let elapsed = istSeconds - ((h || 0) * 3600 + (m || 0) * 60);
     if (elapsed < 0) elapsed += 24 * 3600; // night shift crossing midnight
     const pad = (n: number) => String(n).padStart(2, '0');
-    return `${pad(Math.floor(elapsed / 3600))}:${pad(Math.floor((elapsed % 3600) / 60))}:${pad(elapsed % 60)} hrs`;
+    return `${pad(Math.floor(elapsed / 3600))}:${pad(Math.floor((elapsed % 3600) / 60))} hrs`;
   })();
 
   // While working, re-check the server every minute so an approved check-out stops the timer.
@@ -234,45 +231,9 @@ export const EmployeePunchCard: React.FC<EmployeePunchCardProps> = ({
           </div>
         </div>
 
-        {/* Live IST Clock Display */}
-        <div className="bg-slate-900 text-white px-4 py-2 rounded-xl shadow-inner flex flex-col items-end shrink-0">
-          <div className="text-lg font-mono font-bold tracking-wider text-sky-300">
-            {istTimeStr || '--:--:--'}
-          </div>
-          <div className="text-[10px] text-slate-400 font-medium tracking-wide">
-            {istDateStr || 'IST (UTC+5:30)'}
-          </div>
-        </div>
       </div>
 
-      {/* GPS Location Banner */}
-      <div className="my-4 p-3 rounded-xl bg-slate-100/80 border border-slate-200 flex items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className={`p-1.5 rounded-lg shrink-0 ${geoState.latitude ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
-            <MapPin className="w-4 h-4" />
-          </div>
-          <div className="truncate">
-            <span className="font-semibold text-slate-700 block truncate">
-              {geoState.loading ? 'Acquiring GPS...' : geoState.locationName}
-            </span>
-            <span className="text-[11px] text-slate-500 block">
-              {geoState.latitude && geoState.longitude
-                ? `GPS: ${geoState.latitude.toFixed(5)}, ${geoState.longitude.toFixed(5)} (${geoState.accuracy ? `±${Math.round(geoState.accuracy)}m accuracy` : 'Verified'})`
-                : geoState.error || 'Please allow location permission for verified premises tagging.'}
-            </span>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={requestLocation}
-          disabled={geoState.loading}
-          className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-white transition-all shrink-0 border border-transparent hover:border-slate-300"
-          title="Refresh GPS Coordinates"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${geoState.loading ? 'animate-spin' : ''}`} />
-        </button>
-      </div>
+      <div className="mb-4" />
 
       {/* Notification Toast */}
       {notification && (

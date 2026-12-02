@@ -838,3 +838,10 @@ export interface HealthStatus {
   status: 'ok' | 'degraded';
   database: { connected: boolean };
 }
+
+/** Self-service profile data an employee keeps about themselves (kept apart from payroll). */
+export interface EmployeeExtras {
+  empCode: string;
+  photo: string | null;
+  avatar: string | null;
+}

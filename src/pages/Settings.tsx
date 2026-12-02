@@ -26,6 +26,7 @@ import { useAuth } from '../context/AuthContext';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { PayrollCloseReviewModal } from '../components/settings/PayrollCloseReviewModal';
 import { ShiftFields } from '../components/settings/ShiftEditor';
+import { TimeInput12 } from '../components/TimeInput12';
 import { RulesTab } from '../components/settings/RulesTab';
 
 interface SettingsPageProps {
@@ -820,9 +821,9 @@ export const Settings: React.FC<SettingsPageProps> = ({ sources }) => {
                 {windowDrafts.map((w, i) => (
                   <div key={i} className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="text-slate-500 font-semibold">From</span>
-                    <input type="time" value={w.from} onChange={(e) => setWindowField(i, { from: e.target.value })} className="px-2 py-1.5 bg-white border border-slate-200 rounded-lg font-semibold" />
+                    <TimeInput12 value={w.from} onChange={(v) => setWindowField(i, { from: v })} className="px-2 py-1.5 bg-white border border-slate-200 rounded-lg font-semibold" />
                     <span className="text-slate-500 font-semibold">to</span>
-                    <input type="time" value={w.to} onChange={(e) => setWindowField(i, { to: e.target.value })} className="px-2 py-1.5 bg-white border border-slate-200 rounded-lg font-semibold" />
+                    <TimeInput12 value={w.to} onChange={(v) => setWindowField(i, { to: v })} className="px-2 py-1.5 bg-white border border-slate-200 rounded-lg font-semibold" />
                     <span className="text-slate-500 font-semibold">every</span>
                     <select value={w.everyMinutes} onChange={(e) => setWindowField(i, { everyMinutes: Number(e.target.value) })} className="px-2 py-1.5 bg-white border border-slate-200 rounded-lg font-semibold">
                       {[...new Set([5, 10, 15, 30, 60, 120, 180, w.everyMinutes])].sort((a, b) => a - b).map((m) => (

@@ -6,6 +6,7 @@ import { notifyDataChanged } from '../../services/dataSync';
 import { formatMinutes, metaFor } from '../../lib/attendanceDisplay';
 import { formatBusinessDate, formatBusinessDay } from '../../lib/businessDate';
 import { errorMessage } from '../../lib/apiError';
+import { TimeInput12 } from '../TimeInput12';
 import { useAuth } from '../../context/AuthContext';
 
 interface DayAdjustmentModalProps {
@@ -368,21 +369,11 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
                     <div className="grid grid-cols-2 gap-2">
                       <div>
                         <label className="block text-[11px] font-bold text-slate-600 mb-1">Check-In Time</label>
-                        <input
-                          type="time"
-                          value={inTime}
-                          onChange={(e) => setInTime(e.target.value)}
-                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500"
-                        />
+                        <TimeInput12 value={inTime} onChange={setInTime} className="bg-white border border-slate-200 rounded-xl px-2 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500" />
                       </div>
                       <div>
                         <label className="block text-[11px] font-bold text-slate-600 mb-1">Check-Out Time</label>
-                        <input
-                          type="time"
-                          value={outTime}
-                          onChange={(e) => setOutTime(e.target.value)}
-                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500"
-                        />
+                        <TimeInput12 value={outTime} onChange={setOutTime} className="bg-white border border-slate-200 rounded-xl px-2 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500" />
                       </div>
                     </div>
                     <p className="text-[11px] text-slate-500">

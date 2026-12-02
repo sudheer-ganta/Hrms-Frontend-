@@ -24,7 +24,7 @@ export const AttendanceCalendar: React.FC<AttendanceCalendarProps> = ({ days, on
   if (days.length === 0) return <p className="text-xs text-slate-500">No calendar data.</p>;
   const lead = weekdayIndexMonFirst(days[0].businessDate);
   const today = istToday();
-  const cellHeight = showTimes ? 'min-h-[4.25rem] sm:min-h-[5rem]' : 'h-10 sm:h-12';
+  const cellHeight = showTimes ? 'min-h-[3.25rem] sm:min-h-[3.75rem]' : 'h-10 sm:h-12';
 
   const handleDayClick = (d: AttendanceDay) => {
     if (onSelectDay) {
@@ -47,7 +47,7 @@ export const AttendanceCalendar: React.FC<AttendanceCalendarProps> = ({ days, on
             ))}
           </div>
         )}
-        <div className="grid grid-cols-7 gap-2">
+        <div className="grid grid-cols-7 gap-1.5">
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
             <div key={d} className="text-center text-[11px] font-extrabold text-slate-400 uppercase py-1">{d}</div>
           ))}
