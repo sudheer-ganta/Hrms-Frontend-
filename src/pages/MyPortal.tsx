@@ -522,9 +522,22 @@ export const MyPortal: React.FC = () => {
               {modal === 'leave' && (
                 <div>
                   <label className="font-semibold text-slate-700 block mb-1">Leave type</label>
-                  <select value={form.leaveType} onChange={(e) => setForm((f) => ({ ...f, leaveType: e.target.value as LeaveType }))} className={inputCls}>
+                  <select
+                    value={form.requestType === 'WORK_FROM_HOME' ? 'WORK_FROM_HOME' : form.leaveType}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setForm((f) => v === 'WORK_FROM_HOME'
+                        ? { ...f, requestType: 'WORK_FROM_HOME' as RequestType, halfDay: false }
+                        : { ...f, requestType: 'LEAVE' as RequestType, leaveType: v as LeaveType });
+                    }}
+                    className={inputCls}
+                  >
                     {(['CASUAL_LEAVE', 'UNPAID_LEAVE'] as LeaveType[]).map((t) => (<option key={t} value={t}>{LEAVE_LABELS[t]}</option>))}
+                    <option value="WORK_FROM_HOME">Work from home (WFH)</option>
                   </select>
+                  {form.requestType === 'LEAVE' && form.leaveType === 'UNPAID_LEAVE' && (
+                    <p className="mt-1 text-[11px] text-amber-700">Unpaid leave is not counted as paid leave. The day's salary is deducted.</p>
+                  )}
                 </div>
               )}
               <div className="grid grid-cols-2 gap-2">
