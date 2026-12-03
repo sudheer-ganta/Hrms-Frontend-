@@ -6,7 +6,7 @@ import { buildPayrollRegister, locationOf, registerFilename, saveWorkbook } from
 import { sheetRangeLabel } from '../../lib/attendanceSheetExport';
 import { EmployeeDrawer } from '../employees/EmployeeDrawer';
 import { DayAdjustmentModal } from './DayAdjustmentModal';
-import { LEGEND, STATUS_META, formatMinutes, metaFor, siteLabel } from '../../lib/attendanceDisplay';
+import { LEGEND, STATUS_META, CHECKED_IN_META, dayMeta, formatMinutes, metaFor, siteLabel } from '../../lib/attendanceDisplay';
 import { formatBusinessDate } from '../../lib/businessDate';
 import { Calendar, Clock, X, LogIn, LogOut, FileSpreadsheet } from 'lucide-react';
 
@@ -38,7 +38,7 @@ export const TimesheetMatrix: React.FC<TimesheetMatrixProps> = ({
 
   const renderCell = (day: AttendanceDay | undefined) => {
     if (!day) return <span className="text-slate-300 text-[10px]">-</span>;
-    const meta = metaFor(day.status);
+    const meta = dayMeta(day);
     return (
       <div
         onClick={() => setSelectedDay(day)}
@@ -84,6 +84,12 @@ export const TimesheetMatrix: React.FC<TimesheetMatrixProps> = ({
             {STATUS_META[st].label}
           </span>
         ))}
+        <span className="flex items-center gap-1.5">
+          <span className={`inline-flex items-center justify-center min-w-[26px] px-1 rounded border text-[11px] font-mono font-extrabold ${CHECKED_IN_META.cell}`}>
+            {CHECKED_IN_META.short}
+          </span>
+          {CHECKED_IN_META.label}
+        </span>
       </div>
 
       {isLoading ? (

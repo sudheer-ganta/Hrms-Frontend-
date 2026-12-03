@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { AttendanceDay } from '../../types';
-import { LEGEND, STATUS_META, formatMinutes, metaFor } from '../../lib/attendanceDisplay';
+import { LEGEND, STATUS_META, CHECKED_IN_META, dayMeta, formatMinutes, metaFor } from '../../lib/attendanceDisplay';
 import { istToday, weekdayIndexMonFirst } from '../../lib/businessDate';
 import { DayAdjustmentModal } from './DayAdjustmentModal';
 
@@ -45,6 +45,10 @@ export const AttendanceCalendar: React.FC<AttendanceCalendarProps> = ({ days, on
                 {STATUS_META[st].label}
               </span>
             ))}
+            <span className="flex items-center gap-1.5">
+              <span className={`inline-block w-2.5 h-2.5 rounded-full border ${CHECKED_IN_META.cell}`} />
+              {CHECKED_IN_META.label}
+            </span>
           </div>
         )}
         <div className="grid grid-cols-7 gap-1.5">
@@ -55,7 +59,7 @@ export const AttendanceCalendar: React.FC<AttendanceCalendarProps> = ({ days, on
             <div key={`pad-${i}`} className={`${cellHeight} rounded-xl bg-slate-50/40 border border-transparent`} />
           ))}
           {days.map((d) => {
-            const meta = metaFor(d.status);
+            const meta = dayMeta(d);
             const isClickable = d.status !== null;
             const title = d.status
               ? `${d.businessDate}: ${d.statusLabel}${d.firstIn ? ` | In ${d.firstIn}` : ''}${d.lastOut ? `, Out ${d.lastOut}` : ''}${d.workMinutes ? ` | ${formatMinutes(d.workMinutes)}h` : ''}${d.isLate ? ' | Late' : ''}${d.manualOverride ? ' | Approved request' : ''} (Click to regularize / change to WFH)`

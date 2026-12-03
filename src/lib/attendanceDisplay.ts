@@ -32,7 +32,16 @@ export const FUTURE_META: StatusMeta = {
   short: '', label: 'Upcoming', badge: 'bg-slate-50 text-slate-400 border-slate-200', cell: 'bg-slate-50 border-slate-200 text-slate-400', paid: false,
 };
 
-export const metaFor = (status: AttendanceStatus | null | undefined): StatusMeta => (status ? STATUS_META[status] : FUTURE_META);
+/** A day with a check-in and no check-out yet (shown as "IN"): its own colour, different from Missed Punch. */
+export const CHECKED_IN_META: StatusMeta = {
+  short: 'IN', label: 'Checked In', badge: 'bg-orange-50 text-orange-700 border-orange-200', cell: 'bg-orange-400 border-orange-500 text-slate-950', paid: true,
+};
+
+/** Meta for a day cell: the "IN" state wins over the resolved status. */
+export const dayMeta = (d: { status: AttendanceStatus | null | undefined; inProgress?: boolean }): StatusMeta =>
+  d.inProgress ? CHECKED_IN_META : metaFor(d.status);
+
+export const metaFor =(status: AttendanceStatus | null | undefined): StatusMeta => (status ? STATUS_META[status] : FUTURE_META);
 
 /** Legend order shown under calendars. */
 export const LEGEND: AttendanceStatus[] = ['PRESENT', 'HALF_DAY', 'ABSENT', 'LEAVE_PAID', 'LEAVE_UNPAID', 'WORK_FROM_HOME', 'ON_DUTY', 'MISSED_PUNCH', 'HOLIDAY', 'WEEKLY_OFF'];
