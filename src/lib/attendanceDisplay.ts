@@ -25,7 +25,7 @@ export const STATUS_META: Record<AttendanceStatus, StatusMeta> = {
   LEAVE_UNPAID: { short: 'LWP', label: 'Unpaid Leave', badge: 'bg-rose-50 text-rose-700 border-rose-200', cell: 'bg-rose-400 border-rose-500 text-white', paid: false },
   WORK_FROM_HOME: { short: 'WFH', label: 'Work From Home', badge: 'bg-teal-50 text-teal-700 border-teal-200', cell: 'bg-teal-500 border-teal-600 text-white', paid: true },
   ON_DUTY: { short: 'OD', label: 'On Duty', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200', cell: 'bg-indigo-500 border-indigo-600 text-white', paid: true },
-  MISSED_PUNCH: { short: 'MP', label: 'Missed Punch', badge: 'bg-orange-50 text-orange-700 border-orange-200', cell: 'bg-orange-400 border-orange-500 text-slate-950', paid: true },
+  MISSED_PUNCH: { short: 'MP', label: 'Missed Punch', badge: 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200', cell: 'bg-fuchsia-500 border-fuchsia-600 text-white', paid: true },
 };
 
 export const FUTURE_META: StatusMeta = {
