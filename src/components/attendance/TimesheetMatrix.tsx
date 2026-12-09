@@ -45,7 +45,7 @@ export const TimesheetMatrix: React.FC<TimesheetMatrixProps> = ({
         title={`${day.statusLabel || 'Upcoming'}${day.firstIn ? ` | In ${day.firstIn}` : ''}${day.lastOut ? `, Out ${day.lastOut}` : ''}`}
         className={`flex flex-col items-center justify-center p-1 rounded-lg border text-[10px] font-mono font-extrabold cursor-pointer hover:scale-105 transition-all shadow-xs ${meta.cell}`}
       >
-        <span className="text-[11px] leading-tight">{day.inProgress ? 'IN' : meta.short}</span>
+        <span className="text-[11px] leading-tight">{day.inProgress ? 'IN' : `${meta.short}${day.unpaidOffDay ? ' ×' : ''}`}</span>
         {day.workMinutes > 0 && <span className="text-[9px] font-bold opacity-90">{formatMinutes(day.workMinutes)}</span>}
       </div>
     );

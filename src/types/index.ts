@@ -105,6 +105,8 @@ export interface AttendanceDay {
   offDayWorkFraction: number;
   /** Weekly off worked right after absent day(s): paid as a normal day (1x), not the weekly-off rate. */
   offDayWorkAsNormalDay: boolean;
+  /** Weekly off / holiday not paid: absent the working day before and after it (ColorMyles office). Shown with an x. */
+  unpaidOffDay: boolean;
   /** Policy version this verdict was computed under. */
   policyVersion: number;
   vendorStatus: string | null;

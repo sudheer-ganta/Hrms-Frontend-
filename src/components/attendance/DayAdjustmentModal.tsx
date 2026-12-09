@@ -34,6 +34,7 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
   const [isHalfDay, setIsHalfDay] = useState(false);
   const [inTime, setInTime] = useState('09:30');
   const [outTime, setOutTime] = useState('18:30');
+  const [setTimes, setSetTimes] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -44,6 +45,7 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
 
   const handleActionChange = (action: 'WFH' | 'LEAVE' | 'MISSED_PUNCH' | 'ON_DUTY') => {
     setActiveAction(action);
+    setSetTimes(false);
     setError(null);
     if (action === 'WFH') setReason('Approved Work From Home');
     else if (action === 'LEAVE') setReason('Approved Paid Leave');
@@ -61,11 +63,18 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
     setSuccess(null);
 
     try {
+      if ((activeAction === 'WFH' || activeAction === 'ON_DUTY') && setTimes && (!inTime || !outTime)) {
+        setError('Please provide valid Check-In and Check-Out times.');
+        setLoading(false);
+        return;
+      }
+      const timesPayload = setTimes ? { inTime, outTime } : {};
       if (activeAction === 'WFH') {
         await api.adjustAttendanceDay({
           employeeCode: day.employeeCode,
           businessDate: day.businessDate,
           kind: 'WORK_FROM_HOME',
+          ...timesPayload,
           reason: reason.trim(),
         });
       } else if (activeAction === 'LEAVE') {
@@ -97,6 +106,7 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
           employeeCode: day.employeeCode,
           businessDate: day.businessDate,
           kind: 'ON_DUTY',
+          ...timesPayload,
           reason: reason.trim(),
         });
       }
@@ -391,6 +401,32 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
                     <p className="text-[11px] text-slate-500">
                       Credits full presence for client visits, field work, or company business.
                     </p>
+                  </div>
+                )}
+
+                {(activeAction === 'WFH' || activeAction === 'ON_DUTY') && (
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={setTimes}
+                        onChange={(e) => setSetTimes(e.target.checked)}
+                        className="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300"
+                      />
+                      <span>Set Check-In and Check-Out time</span>
+                    </label>
+                    {setTimes && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 mb-1">Check-In Time</label>
+                          <TimeInput12 value={inTime} onChange={setInTime} className="bg-white border border-slate-200 rounded-xl px-2 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 mb-1">Check-Out Time</label>
+                          <TimeInput12 value={outTime} onChange={setOutTime} className="bg-white border border-slate-200 rounded-xl px-2 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 

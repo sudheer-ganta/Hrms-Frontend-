@@ -345,7 +345,7 @@ export const MyPortal: React.FC = () => {
                     className="p-3.5 rounded-xl border border-slate-200/80 bg-white flex items-center justify-between shadow-xs cursor-pointer hover:bg-sky-50/40 hover:border-sky-300 transition-all group"
                   >
                     <div className="flex items-center gap-3">
-                      <div className={`w-10 h-9 rounded-xl border flex items-center justify-center font-bold text-xs ${meta.cell}`}>{d.inProgress ? 'IN' : meta.short}</div>
+                      <div className={`w-10 h-9 rounded-xl border flex items-center justify-center font-bold text-xs ${meta.cell}`}>{d.inProgress ? 'IN' : `${meta.short}${d.unpaidOffDay ? ' ×' : ''}`}</div>
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-xs font-extrabold text-slate-900 font-heading group-hover:text-brand-600 transition-colors">{formatBusinessDay(d.businessDate)}</span>

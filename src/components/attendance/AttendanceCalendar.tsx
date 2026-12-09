@@ -75,7 +75,7 @@ export const AttendanceCalendar: React.FC<AttendanceCalendarProps> = ({ days, on
                 } ${isClickable ? 'cursor-pointer hover:scale-105 hover:shadow-md' : 'cursor-default'}`}
               >
                 <span className="font-extrabold text-[13px] leading-none">{Number(d.businessDate.slice(8, 10))}</span>
-                <span className="text-[9px] opacity-90 uppercase tracking-wider leading-none mt-0.5">{d.inProgress ? 'IN' : meta.short}</span>
+                <span className="text-[9px] opacity-90 uppercase tracking-wider leading-none mt-0.5">{d.inProgress ? 'IN' : `${meta.short}${d.unpaidOffDay ? ' ×' : ''}`}</span>
                 {showTimes && (d.firstIn || d.lastOut) && (
                   <span className="font-mono font-semibold text-[8px] sm:text-[9px] leading-tight mt-0.5 opacity-90 text-center">
                     {d.firstIn ?? '--:--'}<br />{d.lastOut ?? '--:--'}
