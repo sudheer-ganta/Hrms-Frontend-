@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Mail, CheckCircle2, AlertCircle, Printer, DollarSign, Calendar, Download } from 'lucide-react';
+import { X, Mail, CheckCircle2, AlertCircle, Printer, DollarSign, Calendar, Download, Unlock, EyeOff } from 'lucide-react';
 import { EmployeePayrollSummary } from '../../types';
 import { api } from '../../services/api';
 import { errorMessage } from '../../lib/apiError';
@@ -29,6 +29,8 @@ export const PayslipModal: React.FC<PayslipModalProps> = ({ isOpen, onClose, emp
   const [emailSending, setEmailSending] = useState(false);
   const [emailStatus, setEmailStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const payslipRef = useRef<HTMLDivElement>(null);
+  const [activeMonths, setActiveMonths] = useState<string[]>([]); // months HR has released to this employee
+  const [activating, setActivating] = useState(false);
   const [downloading, setDownloading] = useState(false); // (a hook: it must sit above the early return below)
 
   useEffect(() => { if (initialMonth) setMonth(initialMonth); }, [initialMonth]);
@@ -46,7 +48,33 @@ export const PayslipModal: React.FC<PayslipModalProps> = ({ isOpen, onClose, emp
     return () => { alive = false; };
   }, [isOpen, empCode, month]);
 
+  // Which months of this employee's payslip are released to them (the employee can open only these and the current month).
+  useEffect(() => {
+    if (!isOpen || !empCode) return;
+    let alive = true;
+    api.getPayslipActivation(empCode).then((r) => { if (alive) setActiveMonths(r.months); }).catch(() => { if (alive) setActiveMonths([]); });
+    return () => { alive = false; };
+  }, [isOpen, empCode]);
+
   if (!isOpen) return null;
+
+  const isActivated = activeMonths.includes(month);
+  const handleActivation = async () => {
+    setActivating(true);
+    setEmailStatus(null);
+    try {
+      const next = !isActivated;
+      await api.setPayslipActivation({ empCode, month, active: next });
+      setActiveMonths((prev) => (next ? [...prev, month] : prev.filter((m) => m !== month)));
+      setEmailStatus({ type: 'success', message: next ? `The ${monthLabel(month)} payslip is now visible to the employee.` : `The ${monthLabel(month)} payslip is hidden from the employee again.` });
+    } catch (err) {
+      setEmailStatus({ type: 'error', message: errorMessage(err, 'Could not change the payslip access.') });
+    } finally {
+      setActivating(false);
+    }
+  };
+  // An employee can pick only this month and the months HR released; HR sees every month.
+  const monthChoices = isEmployee ? Array.from(new Set([istMonth(), ...activeMonths])).sort().reverse() : monthOptions(12);
 
   const handleSendEmail = async () => {
     if (!summary) return;
@@ -103,8 +131,19 @@ export const PayslipModal: React.FC<PayslipModalProps> = ({ isOpen, onClose, emp
               className="px-2 py-1.5 text-xs font-semibold text-slate-800 bg-white rounded-lg border border-slate-200"
               aria-label="Payslip month"
             >
-              {monthOptions(12).map((m) => (<option key={m} value={m}>{monthLabel(m)}</option>))}
+              {monthChoices.map((m) => (<option key={m} value={m}>{monthLabel(m)}</option>))}
             </select>
+            {!isEmployee && (
+              <button
+                onClick={handleActivation}
+                disabled={activating || !summary}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg flex items-center space-x-1.5 transition disabled:opacity-50 ${isActivated ? 'text-amber-900 bg-amber-200 hover:bg-amber-300' : 'text-white bg-violet-600 hover:bg-violet-700'}`}
+                title={isActivated ? 'The employee can see this month. Click to hide it again.' : 'Let the employee see the payslip of this month. Other past months stay hidden.'}
+              >
+                {isActivated ? <EyeOff className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+                <span>{activating ? 'Saving...' : isActivated ? 'Hide payslip' : 'Activate payslip'}</span>
+              </button>
+            )}
             {!isEmployee && (
               <button
                 onClick={handleSendEmail}

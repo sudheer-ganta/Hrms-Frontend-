@@ -225,6 +225,8 @@ export const api = {
   previewSalary: (payload: EmployeeProfileInput) => post<SalaryBreakdown>('/employees/salary-preview', payload),
 
   // ---- payroll (display only: every figure is computed by the backend)
+  getPayslipActivation: (empCode: string) => get<{ months: string[] }>(`/payroll/payslip-activation/${encodeURIComponent(empCode)}`),
+  setPayslipActivation: (payload: { empCode: string; month: string; active: boolean }) => post<{ empCode: string; month: string; active: boolean }>('/payroll/payslip-activation', payload),
   getEmployeePayroll: (empCode: string, month?: string) => get<EmployeePayrollSummary>(`/payroll/employee/${encodeURIComponent(empCode)}`, month ? { month } : undefined),
   getAllPayroll: (month?: string) => get<EmployeePayrollSummary[]>('/payroll/all', month ? { month } : undefined),
   getPayrollAdjustments: (month: string) => get<OtAdjustments>(`/payroll/adjustments/${month}`),
