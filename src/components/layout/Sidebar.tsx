@@ -15,10 +15,12 @@ import {
   Wallet,
   ClipboardList,
   Palmtree,
+  FileText,
   X
 } from 'lucide-react';
 import { AttendanceSource } from '../../types';
 import { useAuth } from '../../context/AuthContext';
+import { useReleasedPayslips } from '../../hooks/useReleasedPayslips';
 
 interface SidebarProps {
   sources: AttendanceSource[];
@@ -29,6 +31,7 @@ interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({ sources, isOpen = false, onClose }) => {
   const { user, isSuperAdmin, isFounder, isHr, isEmployee } = useAuth();
+  const releasedPayslips = useReleasedPayslips(user?.empCode, isEmployee);
 
   type NavItem = { to: string; label: string; icon: typeof LayoutDashboard; iconColor: string };
   type NavGroup = { heading: string; items: NavItem[] };
@@ -43,6 +46,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ sources, isOpen = false, onClo
         { to: '/my-dashboard', label: 'My Day', icon: LayoutDashboard, iconColor: 'text-sky-500' },
         { to: '/portal', label: 'My Attendance', icon: UserCheck, iconColor: 'text-[#1184b0]' },
         { to: '/my-leaves', label: 'My Leave Balance', icon: Palmtree, iconColor: 'text-emerald-500' },
+        // Shown only once HR has activated a payslip for this employee.
+        ...(releasedPayslips && releasedPayslips.length > 0 ? [{ to: '/my-payslip', label: 'Payslip', icon: FileText, iconColor: 'text-violet-500' }] : []),
         holidaysItem,
       ],
     },

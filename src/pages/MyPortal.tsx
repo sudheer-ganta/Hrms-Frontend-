@@ -409,7 +409,7 @@ export const MyPortal: React.FC = () => {
               <div className="flex items-center gap-2"><span className="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider bg-[#1184b0] text-white rounded">Official Document</span><h2 className="text-base font-heading font-extrabold text-slate-900">Annexure K: Breakup of CTC</h2></div>
               <p className="text-xs text-slate-500 mt-0.5">Compensation and statutory cost breakdown</p>
             </div>
-            <button type="button" onClick={() => setIsPayslipOpen(true)} className="px-4 py-2 bg-[#011638] hover:bg-[#02245b] text-white rounded-xl text-xs font-semibold flex items-center gap-2"><FileText className="w-4 h-4 text-sky-400" /><span>Monthly Payslip</span></button>
+            {!isEmployee && <button type="button" onClick={() => setIsPayslipOpen(true)} className="px-4 py-2 bg-[#011638] hover:bg-[#02245b] text-white rounded-xl text-xs font-semibold flex items-center gap-2"><FileText className="w-4 h-4 text-sky-400" /><span>Monthly Payslip</span></button>}
           </div>
           {hasSalary && payroll && profile ? (
             <div className="space-y-6">

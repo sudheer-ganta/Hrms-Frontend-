@@ -19,6 +19,7 @@ const Employees = lazy(() => import('./pages/Employees').then((m) => ({ default:
 const Holidays = lazy(() => import('./pages/Holidays').then((m) => ({ default: m.Holidays })));
 const MyPortal = lazy(() => import('./pages/MyPortal').then((m) => ({ default: m.MyPortal })));
 const MyLeaves = lazy(() => import('./pages/MyLeaves').then((m) => ({ default: m.MyLeaves })));
+const MyPayslip = lazy(() => import('./pages/MyPayslip').then((m) => ({ default: m.MyPayslip })));
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })));
 const AuditLog = lazy(() => import('./pages/AuditLog').then((m) => ({ default: m.AuditLog })));
 const UserManagement = lazy(() => import('./pages/UserManagement').then((m) => ({ default: m.UserManagement })));
@@ -182,6 +183,7 @@ const MainLayout: React.FC = () => {
             <Route path="/portal" element={<MyPortal />} />
             <Route path="/my-portal" element={<MyPortal />} />
             <Route path="/my-leaves" element={isEmployee ? <MyLeaves /> : <Navigate to="/" replace />} />
+            <Route path="/my-payslip" element={isEmployee ? <MyPayslip /> : <Navigate to="/" replace />} />
 
             {/* Corporate Holidays (Available to all) */}
             <Route path="/holidays" element={<Holidays />} />

@@ -73,8 +73,8 @@ export const PayslipModal: React.FC<PayslipModalProps> = ({ isOpen, onClose, emp
       setActivating(false);
     }
   };
-  // An employee can pick only this month and the months HR released; HR sees every month.
-  const monthChoices = isEmployee ? Array.from(new Set([istMonth(), ...activeMonths])).sort().reverse() : monthOptions(12);
+  // An employee can pick only the months HR released; HR sees every month.
+  const monthChoices = isEmployee ? Array.from(new Set(activeMonths.length ? activeMonths : [month])).sort().reverse() : monthOptions(12);
 
   const handleSendEmail = async () => {
     if (!summary) return;
