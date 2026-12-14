@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarCheck2, Palmtree } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CalendarCheck2, Palmtree, FileText, X } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { istMonth } from '../../lib/businessDate';
@@ -7,6 +8,7 @@ import type { LeaveBalance } from '../../types';
 
 const SHOW_MONTH = '2026-12';
 const KEY_CHECK = 'hrms.popup.checkDecember2026';
+const KEY_PAYSLIP = 'hrms.banner.novPayslip2026';
 const KEY_LEAVE = 'hrms.popup.leaveBalanceDecember2026';
 
 const seen = (key: string) => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
@@ -32,6 +34,7 @@ export const AttendanceCheckBanner: React.FC = () => {
   const active = istMonth() === SHOW_MONTH;
   const [checkDone, setCheckDone] = useState(() => seen(KEY_CHECK));
   const [leaveDone, setLeaveDone] = useState(() => seen(KEY_LEAVE));
+  const [payslipHidden, setPayslipHidden] = useState(() => seen(KEY_PAYSLIP));
   const [balance, setBalance] = useState<LeaveBalance | null>(null);
 
   useEffect(() => {
@@ -43,22 +46,32 @@ export const AttendanceCheckBanner: React.FC = () => {
 
   if (!active) return null;
 
+  const banner = payslipHidden ? null : (
+    <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-emerald-900">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700"><FileText className="h-5 w-5" /></div>
+      <p className="flex-1 text-xs font-semibold sm:text-sm">
+        Your <strong>November 2026 payslip</strong> is now activated. <Link to="/my-payslip" className="underline hover:text-emerald-700">View payslip</Link>
+      </p>
+      <button type="button" aria-label="Dismiss" onClick={() => { markSeen(KEY_PAYSLIP); setPayslipHidden(true); }} className="rounded-md p-1 text-emerald-700 hover:bg-emerald-100"><X className="h-4 w-4" /></button>
+    </div>
+  );
+
   if (!checkDone) {
-    return (
+    return (<>{banner}
       <Popup icon={<CalendarCheck2 className="h-7 w-7" />} title="Please check your December attendance" onClose={() => { markSeen(KEY_CHECK); setCheckDone(true); }}>
         Review your punches for <strong>December 2026</strong> and send a request if anything is wrong.
         November is already closed, so there is no need to check or change November.
-      </Popup>
+      </Popup></>
     );
   }
   if (!leaveDone && balance) {
-    return (
+    return (<>{banner}
       <Popup icon={<Palmtree className="h-7 w-7" />} title="Your leaves for this year" onClose={() => { markSeen(KEY_LEAVE); setLeaveDone(true); }}>
         <p className="text-3xl font-extrabold text-sky-600">{balance.available}</p>
         <p>leave day(s) remaining for {balance.year}.</p>
         <p className="mt-2">New leaves will be added on <strong>1 January {balance.year + 1}</strong>, and any days you have not used will carry over.</p>
-      </Popup>
+      </Popup></>
     );
   }
-  return null;
+  return banner;
 };
