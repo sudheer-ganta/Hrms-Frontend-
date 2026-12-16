@@ -24,7 +24,7 @@ interface SyncModalProps {
   onSyncComplete?: () => void;
 }
 
-type ApiMode = 'inout' | 'raw';
+type ApiMode = 'both' | 'inout' | 'raw';
 type Phase = 'idle' | 'running' | 'done';
 type LocationStatus = 'pending' | 'running' | 'success' | 'error';
 
@@ -46,7 +46,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
 }) => {
   const [selectedLocation, setSelectedLocation] = useState<string>(activeSourceId || 'office');
   const [syncScope, setSyncScope] = useState<'single' | 'all'>('all');
-  const [apiMode, setApiMode] = useState<ApiMode>('inout');
+  const [apiMode, setApiMode] = useState<ApiMode>('both');
   const [fromDate, setFromDate] = useState<string>(() => `${istMonth()}-01`);
   const [toDate, setToDate] = useState<string>(() => istToday());
   const [empCode, setEmpCode] = useState<string>('ALL');
@@ -78,13 +78,21 @@ export const SyncModal: React.FC<SyncModalProps> = ({
       const payload = { fromDate, toDate, empCode: empCode.trim() || 'ALL' };
 
       try {
-        const res =
-          apiMode === 'inout'
-            ? await api.syncInOutSource(target.id, payload)
-            : await api.syncSource(target.id, payload);
+        // 'both': punches first (the machine has them instantly), then the vendor day summary
+        // (which lags behind the machine). Fetching only the summary is why fresh punches went missing.
+        if (apiMode === 'both') {
+          const raw = await api.syncSource(target.id, payload);
+          const summary = await api.syncInOutSource(target.id, payload);
+          updateProgress(target.id, { status: 'success', count: raw.inserted, note: raw.note ?? summary.note });
+        } else {
+          const res =
+            apiMode === 'inout'
+              ? await api.syncInOutSource(target.id, payload)
+              : await api.syncSource(target.id, payload);
 
-        // Same result shape for raw and IN/OUT; failures arrive as real HTTP errors (caught below).
-        updateProgress(target.id, { status: 'success', count: apiMode === 'inout' ? res.fetched : res.inserted, note: res.note });
+          // Same result shape for raw and IN/OUT; failures arrive as real HTTP errors (caught below).
+          updateProgress(target.id, { status: 'success', count: apiMode === 'inout' ? res.fetched : res.inserted, note: res.note });
+        }
       } catch (err) {
         updateProgress(target.id, { status: 'error', error: errorMessage(err, 'Failed to sync attendance records.') });
       }
@@ -193,6 +201,26 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
+                    onClick={() => setApiMode('both')}
+                    className={`sm:col-span-2 p-3.5 rounded-xl text-left border transition-all ${
+                      apiMode === 'both'
+                        ? 'bg-gradient-to-r from-brand-500 to-brand-base text-white border-transparent shadow-md shadow-brand-500/20'
+                        : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 font-heading font-bold text-xs">
+                      <RefreshCw className="w-4 h-4" />
+                      <span>Latest Punches + Daily Attendance</span>
+                    </div>
+                    <p
+                      className={`text-[10px] mt-1 font-sans ${apiMode === 'both' ? 'text-white/80' : 'text-slate-500'}`}
+                    >
+                      Gets every new punch first, then the day summary. Recommended: new punches show up right away.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => setApiMode('inout')}
                     className={`p-3.5 rounded-xl text-left border transition-all ${
                       apiMode === 'inout'
@@ -212,7 +240,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                     <p
                       className={`text-[10px] mt-1 font-sans ${apiMode === 'inout' ? 'text-white/80' : 'text-slate-500'}`}
                     >
-                      Check-in/out times, working hours, overtime &amp; who was present or absent. Recommended for day-to-day use.
+                      Check-in/out times, working hours, overtime &amp; who was present or absent. Can lag behind the machine by a while.
                     </p>
                   </button>
 
@@ -237,7 +265,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                     <p
                       className={`text-[10px] mt-1 font-sans ${apiMode === 'raw' ? 'text-white/80' : 'text-slate-500'}`}
                     >
-                      Every individual punch with machine ID and timestamp. For audits/troubleshooting, not everyday use.
+                      Every individual punch with machine ID and timestamp, available straight away.
                     </p>
                   </button>
                 </div>
