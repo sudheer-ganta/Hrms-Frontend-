@@ -14,6 +14,7 @@ const KIND_WORDS: Record<AttendanceAdjustmentRow['kind'], { label: string; cls: 
   WORK_FROM_HOME: { label: 'Work From Home', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
   LEAVE: { label: 'Leave', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
   MISSED_PUNCH: { label: 'Punch fixed', cls: 'bg-orange-50 text-orange-700 border-orange-200' },
+  UNPAID_OFF: { label: 'Pay cancelled', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
 };
 const PAGE = 50;
 
@@ -55,6 +56,7 @@ export const ManualChanges: React.FC = () => {
             <option value="WORK_FROM_HOME">Work From Home</option>
             <option value="LEAVE">Leave</option>
             <option value="MISSED_PUNCH">Punch fixed</option>
+            <option value="UNPAID_OFF">Pay cancelled</option>
           </select>
           <select value={status} onChange={(e) => setStatus(e.target.value)} className={sel} aria-label="Still in effect or undone">
             <option value="">In effect and undone</option>
