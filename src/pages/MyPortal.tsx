@@ -233,6 +233,19 @@ export const MyPortal: React.FC = () => {
   }, [searchTerm, departmentFilter, allEmployees]);
   const departments = Array.from(new Set(allEmployees.map((e) => e.department).filter(Boolean))) as string[];
 
+  // Pending leave (any type) that falls in a year other than the one on screen, as [year, days] pairs.
+  const otherYearPending = useMemo(() => {
+    const shownYear = month.slice(0, 4);
+    const byYear = new Map<string, number>();
+    for (const r of requests) {
+      if (r.requestType !== 'LEAVE' || r.status !== 'PENDING') continue;
+      const y = String(r.leaveYear ?? r.date.slice(0, 4));
+      if (y === shownYear) continue;
+      byYear.set(y, (byYear.get(y) ?? 0) + (r.days ?? 1));
+    }
+    return Array.from(byYear.entries()).sort(([a], [b]) => a.localeCompare(b));
+  }, [requests, month]);
+
   const isPastMonth = month !== currentMonth;
   const initials = (profile?.name || 'User').split(' ').filter(Boolean).slice(0, 2).map((n) => n[0]).join('').toUpperCase() || 'EM';
   const recorded = days.filter((d) => d.status !== null && (d.firstIn || d.lastOut || d.manualOverride || d.status === 'HOLIDAY' || d.status === 'WEEKLY_OFF' || d.status === 'ABSENT')).reverse();
@@ -397,6 +410,12 @@ export const MyPortal: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {otherYearPending.length > 0 && (
+            <p className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              Also waiting for approval in other years: {otherYearPending.map(([y, d]) => `${d} day${d === 1 ? '' : 's'} in ${y}`).join(', ')}. Change the month to that year to see them.
+            </p>
+          )}
 
           <div>
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2">Attendance ({monthLabel(month)})</span>
