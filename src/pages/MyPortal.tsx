@@ -121,7 +121,7 @@ export const MyPortal: React.FC = () => {
       settle(api.getEmployeePayroll(empCode, month)),
       settle(api.getAttendanceCalendar(month, empCode)),
       settle(api.getRequests({ empCode })),
-      settle(api.getLeaveBalance(empCode)),
+      settle(api.getLeaveBalance(empCode, Number(month.slice(0, 4)))),
       month === currentMonth ? Promise.resolve(null) : settle(api.getAttendanceCalendar(currentMonth, empCode)),
     ]);
     if (seq !== loadSeq.current) return;
@@ -136,6 +136,30 @@ export const MyPortal: React.FC = () => {
 
   const dataVersion = useDataVersion();
   useEffect(() => { void load(selectedEmpCode); }, [selectedEmpCode, dataVersion, load]);
+
+  // Admin: set how many paid leave days are left (shown in the "Leave & attendance summary" panel).
+  const [editLeave, setEditLeave] = useState<string | null>(null);
+  const [savingLeave, setSavingLeave] = useState(false);
+  useEffect(() => { setEditLeave(null); }, [selectedEmpCode, month]);
+  const saveLeave = async () => {
+    const value = Number(editLeave);
+    if (editLeave === null || editLeave.trim() === '' || !Number.isFinite(value) || value < 0 || Math.round(value * 2) !== value * 2) {
+      setNotice({ type: 'error', text: 'Enter paid leave left as a number in steps of half a day, for example 7 or 7.5.' });
+      return;
+    }
+    setSavingLeave(true);
+    try {
+      await api.setLeaveBalance(selectedEmpCode, Number(month.slice(0, 4)), value);
+      setEditLeave(null);
+      setNotice({ type: 'success', text: 'Paid leave left updated.' });
+      setTimeout(() => setNotice(null), 5000);
+      await load(selectedEmpCode);
+    } catch (err) {
+      setNotice({ type: 'error', text: errorMessage(err, 'Could not update the paid leave.') });
+    } finally {
+      setSavingLeave(false);
+    }
+  };
 
   const openModal = (kind: 'leave' | 'other') => {
     setModalError(null);
@@ -160,7 +184,8 @@ export const MyPortal: React.FC = () => {
     setSubmitting(true);
     setModalError(null);
     try {
-      await api.createRequest({
+      const created = await api.createRequest({
+        autoUnpaid: form.requestType === 'LEAVE' && form.leaveType !== 'UNPAID_LEAVE' ? true : undefined,
         empCode: selectedEmpCode,
         requestType: form.requestType,
         date: form.date,
@@ -172,8 +197,12 @@ export const MyPortal: React.FC = () => {
         reason: form.reason.trim(),
       });
       setModal(null);
-      setNotice({ type: 'success', text: 'Request submitted. It is pending approval; your attendance and leave balance change only after it is approved.' });
-      setTimeout(() => setNotice(null), 6000);
+      const split = created.autoUnpaid;
+      const splitText = !split ? '' : split.paidDays > 0
+        ? ` Your paid leave was not enough, so ${split.paidDays} day(s) are paid leave and ${split.unpaidDays} day(s) were made unpaid leave (no pay).`
+        : ` You have no paid leave left, so ${split.unpaidDays} day(s) were made unpaid leave (no pay).`;
+      setNotice({ type: 'success', text: `Request submitted. It is pending approval; your attendance and leave balance change only after it is approved.${splitText}` });
+      setTimeout(() => setNotice(null), split ? 12000 : 6000);
       await load(selectedEmpCode);
     } catch (err) {
       setModalError(errorMessage(err, 'Could not submit the request.'));
@@ -323,6 +352,77 @@ export const MyPortal: React.FC = () => {
         </div>
         )}
       </div>
+      )}
+
+      {!isEmployee && (
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <h2 className="text-sm font-heading font-bold text-slate-900 flex items-center gap-2"><CalendarCheck2 className="w-4 h-4 text-[#1184b0]" /> Leave & attendance summary</h2>
+            <span className="text-[11px] text-slate-500 font-medium">Days for {monthLabel(month)}; leave for {month.slice(0, 4)}</span>
+          </div>
+
+          <div>
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2">Leave ({month.slice(0, 4)})</span>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              {([
+                ['Paid leave total', balance?.entitled, balance ? (balance.quota ? `${balance.quota} new + ${balance.carriedOver} carried over` : 'Opening balance') : ''],
+                ['Paid leave used', balance?.used, 'Approved'],
+                ['Waiting approval', balance?.pending, 'Not deducted yet'],
+                ['Unpaid leave taken', balance?.unpaid ?? 0, 'No pay for these days'],
+              ] as const).map(([label, value, hint]) => (
+                <div key={label} className="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{label}</span>
+                  <span className="text-xl font-heading font-extrabold text-slate-900 block mt-0.5">{value ?? '—'}</span>
+                  <span className="text-[10px] text-slate-500">{hint}</span>
+                </div>
+              ))}
+              <div className="p-3 rounded-xl bg-sky-50 border border-sky-200">
+                <span className="text-[10px] font-bold text-sky-700 uppercase tracking-wider block">Paid leave left</span>
+                {editLeave === null ? (
+                  <>
+                    <span className="text-xl font-heading font-extrabold text-sky-800 block mt-0.5">{balance?.available ?? '—'}</span>
+                    <button type="button" disabled={!balance} onClick={() => setEditLeave(String(balance?.available ?? 0))} className="text-[11px] font-bold text-[#1184b0] hover:underline disabled:opacity-40">Change</button>
+                  </>
+                ) : (
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <input
+                      type="number" min={0} step={0.5} autoFocus value={editLeave} onChange={(e) => setEditLeave(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') void saveLeave(); if (e.key === 'Escape') setEditLeave(null); }}
+                      aria-label="Paid leave days left" className="w-16 bg-white border border-sky-300 rounded-lg px-2 py-1 text-sm font-bold text-slate-900 focus:outline-none"
+                    />
+                    <button type="button" disabled={savingLeave} onClick={() => void saveLeave()} className="px-2 py-1 rounded-lg bg-[#1184b0] text-white text-[11px] font-bold disabled:opacity-50">Save</button>
+                    <button type="button" onClick={() => setEditLeave(null)} className="px-1.5 py-1 text-[11px] font-semibold text-slate-500">Cancel</button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2">Attendance ({monthLabel(month)})</span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+              {([
+                ['Present', payroll?.presentDays, 'text-emerald-700'],
+                ['Absent', payroll?.absentDays, 'text-rose-700'],
+                ['Half days', payroll?.halfDays, 'text-amber-700'],
+                ['Leave days', payroll?.leaveDays, 'text-sky-700'],
+                ['Unpaid (no pay)', payroll?.lopDays, 'text-rose-700'],
+                ['Weekly offs', payroll?.weeklyOffs, 'text-slate-700'],
+                ['Holidays', payroll?.holidays, 'text-violet-700'],
+                ['Work from home', payroll?.wfhDays, 'text-teal-700'],
+                ['On duty', payroll?.onDutyDays, 'text-indigo-700'],
+                ['Missed punch', payroll?.missedPunchDays, 'text-fuchsia-700'],
+                ['Late arrivals', payroll?.lateArrivals, 'text-amber-700'],
+                ['Paid days', payroll?.payableDays, 'text-slate-900'],
+              ] as const).map(([label, value, tone]) => (
+                <div key={label} className="p-3 rounded-xl bg-white border border-slate-200/80">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{label}</span>
+                  <span className={`text-xl font-heading font-extrabold block mt-0.5 ${tone}`}>{value ?? '—'}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
 
       {activeTab === 'attendance' && (
@@ -537,6 +637,9 @@ export const MyPortal: React.FC = () => {
                   </select>
                   {form.requestType === 'LEAVE' && form.leaveType === 'UNPAID_LEAVE' && (
                     <p className="mt-1 text-[11px] text-amber-700">Unpaid leave is not counted as paid leave. The day's salary is deducted.</p>
+                  )}
+                  {form.requestType === 'LEAVE' && form.leaveType !== 'UNPAID_LEAVE' && (
+                    <p className="mt-1 text-[11px] text-slate-500">If you do not have enough paid leave, the extra days are made unpaid leave automatically (salary is deducted for those days).</p>
                   )}
                 </div>
               )}

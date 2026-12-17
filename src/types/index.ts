@@ -24,7 +24,7 @@ export interface AttendanceAdjustmentRow {
   employeeCode: string;
   employeeName: string | null;
   businessDate: string;
-  kind: 'ON_DUTY' | 'WORK_FROM_HOME' | 'LEAVE' | 'MISSED_PUNCH';
+  kind: 'ON_DUTY' | 'WORK_FROM_HOME' | 'LEAVE' | 'MISSED_PUNCH' | 'UNPAID_OFF';
   status: 'ACTIVE' | 'REVOKED';
   reason: string | null;
   paid: boolean;
@@ -821,6 +821,8 @@ export interface CreateRequestInput {
   inTime?: string;
   outTime?: string;
   leaveType?: LeaveType;
+  /** If paid leave runs short, make the extra days unpaid leave instead of refusing the request. */
+  autoUnpaid?: boolean;
   reason: string;
 }
 
@@ -833,6 +835,8 @@ export interface LeaveBalance {
   used: number;
   pending: number;
   available: number;
+  /** Unpaid leave (LWP) days approved this year. */
+  unpaid?: number;
 }
 
 // ------------------------------------------------------------------ misc

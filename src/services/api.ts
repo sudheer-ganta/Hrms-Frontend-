@@ -192,7 +192,7 @@ export const api = {
   rejectPunchRequest: (id: string, comment?: string) => post<PunchRequest>(`/attendance/punch-requests/${id}/reject`, { comment }),
   resetPunches: (payload: { employeeCode: string; businessDate: string; scope: 'OUT' | 'ALL'; reason: string }) => post<{ deleted: number }>('/attendance/punches/reset', payload),
   recomputeAttendance: (payload: { fromDate: string; toDate: string; employeeCode?: string }) => post<{ recomputed: number; months: string[] }>('/attendance/recompute', payload),
-  adjustAttendanceDay: (payload: { employeeCode: string; businessDate: string; kind: 'WORK_FROM_HOME' | 'MISSED_PUNCH' | 'LEAVE' | 'ON_DUTY'; reason: string; inTime?: string; outTime?: string; leaveType?: LeaveType; paid?: boolean; fraction?: number }) =>
+  adjustAttendanceDay: (payload: { employeeCode: string; businessDate: string; kind: 'WORK_FROM_HOME' | 'MISSED_PUNCH' | 'LEAVE' | 'ON_DUTY' | 'UNPAID_OFF'; reason: string; inTime?: string; outTime?: string; leaveType?: LeaveType; paid?: boolean; fraction?: number }) =>
     post<AttendanceDay>('/attendance/adjust', payload),
   revokeAttendanceAdjustment: (payload: { id?: string; employeeCode?: string; businessDate?: string; reason?: string }) =>
     payload.id ? post<AttendanceDay>(`/attendance/adjust/${payload.id}/revoke`, { reason: payload.reason }) : post<AttendanceDay>('/attendance/adjust/revoke', payload),
@@ -243,7 +243,7 @@ export const api = {
 
   // ---- requests (PENDING → APPROVED → APPLIED; explicit revoke)
   getRequests: (params?: { empCode?: string; status?: string }) => get<AttendanceRegularizationRequest[]>('/requests', params),
-  createRequest: (payload: CreateRequestInput & { empCode?: string }) => post<AttendanceRegularizationRequest>('/requests', payload),
+  createRequest: (payload: CreateRequestInput & { empCode?: string }) => post<AttendanceRegularizationRequest & { autoUnpaid?: { paidDays: number; unpaidDays: number } }>('/requests', payload),
   approveRequest: (id: string, reviewComment?: string) => patch<AttendanceRegularizationRequest>(`/requests/${id}/status`, { status: 'APPROVED', reviewComment }),
   rejectRequest: (id: string, reviewComment?: string) => patch<AttendanceRegularizationRequest>(`/requests/${id}/status`, { status: 'REJECTED', reviewComment }),
   cancelRequest: (id: string) => post<AttendanceRegularizationRequest>(`/requests/${id}/cancel`),
@@ -253,6 +253,7 @@ export const api = {
   /** photo: a data URL or null; avatar: a built-in character id or null. A key that is left out is not changed. */
   setEmployeePicture: (empCode: string, picture: { photo?: string | null; avatar?: string | null }) =>
     put<EmployeeExtras>(`/employee-extras/${encodeURIComponent(empCode)}`, picture),
+  setLeaveBalance: (empCode: string, year: number, available: number) => put<LeaveBalance>(`/requests/balance/${encodeURIComponent(empCode)}`, { year, available }),
   getLeaveBalance: (empCode: string, year?: number) => get<LeaveBalance>(`/requests/balance/${encodeURIComponent(empCode)}`, year ? { year } : undefined),
 
   // ---- realtime
