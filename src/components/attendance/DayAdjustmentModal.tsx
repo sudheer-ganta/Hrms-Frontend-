@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Calendar, Clock, Home, Building, Palmtree, CheckCircle2, RotateCcw, AlertTriangle, LogIn, LogOut, Check, Trash2 } from 'lucide-react';
+import { X, Calendar, Clock, Home, Building, Palmtree, CheckCircle2, RotateCcw, Ban, AlertTriangle, LogIn, LogOut, Check, Trash2 } from 'lucide-react';
 import { AttendanceDay, LeaveType } from '../../types';
 import { api } from '../../services/api';
 import { notifyDataChanged } from '../../services/dataSync';
@@ -28,7 +28,7 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
   onSaved,
 }) => {
   const { isEmployee, isSuperAdmin } = useAuth();
-  const [activeAction, setActiveAction] = useState<'WFH' | 'LEAVE' | 'MISSED_PUNCH' | 'ON_DUTY'>('WFH');
+  const [activeAction, setActiveAction] = useState<'WFH' | 'LEAVE' | 'MISSED_PUNCH' | 'ON_DUTY' | 'CANCEL_PAY'>('WFH');
   const [reason, setReason] = useState('Approved Work From Home');
   const [leaveType, setLeaveType] = useState<LeaveType>('CASUAL_LEAVE');
   const [isHalfDay, setIsHalfDay] = useState(false);
@@ -42,8 +42,10 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
   if (!isOpen || !day) return null;
 
   const meta = metaFor(day.status);
+  // A weekly off or holiday nobody worked can have its pay cancelled (one day of loss of pay).
+  const canCancelPay = (day.isWeeklyOff || day.isHoliday) && !day.unpaidOffDay && !(day.offDayWorkFraction > 0);
 
-  const handleActionChange = (action: 'WFH' | 'LEAVE' | 'MISSED_PUNCH' | 'ON_DUTY') => {
+  const handleActionChange = (action: 'WFH' | 'LEAVE' | 'MISSED_PUNCH' | 'ON_DUTY' | 'CANCEL_PAY') => {
     setActiveAction(action);
     setSetTimes(false);
     setError(null);
@@ -51,6 +53,7 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
     else if (action === 'LEAVE') setReason('Approved Paid Leave');
     else if (action === 'MISSED_PUNCH') setReason('Biometric machine punch regularized');
     else if (action === 'ON_DUTY') setReason('Official client visit / on-duty assignment');
+    else if (action === 'CANCEL_PAY') setReason('Pay cancelled: employee was absent this week');
   };
 
   const handleApplyAdjustment = async () => {
@@ -101,6 +104,13 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
           outTime,
           reason: reason.trim(),
         });
+      } else if (activeAction === 'CANCEL_PAY') {
+        await api.adjustAttendanceDay({
+          employeeCode: day.employeeCode,
+          businessDate: day.businessDate,
+          kind: 'UNPAID_OFF',
+          reason: reason.trim(),
+        });
       } else if (activeAction === 'ON_DUTY') {
         await api.adjustAttendanceDay({
           employeeCode: day.employeeCode,
@@ -111,7 +121,7 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
         });
       }
 
-      setSuccess(`Successfully updated ${day.businessDate} to ${activeAction === 'WFH' ? 'Work From Home' : activeAction}!`);
+      setSuccess(activeAction === 'CANCEL_PAY' ? `Pay for ${day.businessDate} is cancelled. It now counts as 1 day of loss of pay.` : `Successfully updated ${day.businessDate} to ${activeAction === 'WFH' ? 'Work From Home' : activeAction}!`);
       notifyDataChanged();
       onSaved?.();
       setTimeout(() => {
@@ -307,12 +317,13 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
               </div>
 
               {/* Action Tabs */}
-              <div className="grid grid-cols-4 gap-1.5 p-1 bg-slate-100 rounded-2xl">
+              <div className={`grid ${canCancelPay ? 'grid-cols-5' : 'grid-cols-4'} gap-1.5 p-1 bg-slate-100 rounded-2xl`}>
                 {[
                   { id: 'WFH', label: 'WFH', icon: Home, color: 'text-teal-600' },
                   { id: 'LEAVE', label: 'Leave', icon: Palmtree, color: 'text-sky-600' },
                   { id: 'MISSED_PUNCH', label: 'Missed Punch', icon: Clock, color: 'text-amber-600' },
                   { id: 'ON_DUTY', label: 'On Duty', icon: Building, color: 'text-indigo-600' },
+                  ...(canCancelPay ? [{ id: 'CANCEL_PAY', label: 'Cancel Pay', icon: Ban, color: 'text-rose-600' }] : []),
                 ].map((act) => {
                   const Icon = act.icon;
                   const isSelected = activeAction === act.id;
@@ -344,6 +355,18 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
                     </div>
                     <p className="text-[11px] text-slate-500">
                       Credits <strong>1.0 full payable day</strong> in payroll and attendance records.
+                    </p>
+                  </div>
+                )}
+
+                {activeAction === 'CANCEL_PAY' && (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 text-rose-800 font-bold text-xs">
+                      <Ban className="w-4 h-4 text-rose-600" />
+                      <span>Cancel pay for this {day.isHoliday ? 'holiday' : 'weekly off'}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      This day will <strong>not be paid</strong>: <strong>1 day of loss of pay</strong> is taken from the salary. You can undo it later with "Reset" on this day.
                     </p>
                   </div>
                 )}
@@ -452,7 +475,7 @@ export const DayAdjustmentModal: React.FC<DayAdjustmentModalProps> = ({
                 <span>Delete punches (reset this day)</span>
               </div>
               <p className="text-[11px] text-slate-600">
-                Removes the check-in / check-out the employee made on the website. Machine (biometric) punches are not deleted.
+                Removes the check-in / check-out of this day, including machine (biometric) punches. They will not come back on the next machine update.
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" disabled={loading || !day.lastOut} onClick={() => handleDeletePunches('OUT')} className="px-3 py-1.5 bg-white hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold rounded-xl disabled:opacity-40">
